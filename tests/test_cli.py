@@ -794,6 +794,47 @@ def test_cli_split_video_ffmpeg(tmp_path: Path):
     )
 
 
+@pytest.mark.parametrize(
+    ("config", "expected_args"),
+    [
+        ("", "-map 0:v:0 -map 0:a? -map 0:s? -c:v libx264 -preset veryfast -crf 22 -c:a aac"),
+        ("[split-video]\nargs = -c:v libx265 -c:a aac\n", "-c:v libx265 -c:a aac"),
+    ],
+)
+def test_cli_split_video_empty_args_use_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: str, expected_args: str
+):
+    """Empty and all-space -a values should behave like omitting the option."""
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text(config)
+    ffmpeg_args = []
+
+    def split_video_ffmpeg(**kwargs):
+        ffmpeg_args.append(kwargs["arg_override"])
+        return 0
+
+    monkeypatch.setattr("scenedetect._cli.check_split_video_requirements", lambda **kwargs: None)
+    monkeypatch.setattr("scenedetect._cli.commands.split_video_ffmpeg", split_video_ffmpeg)
+    for args in ([], ["-a", ""], ["-a", "   "]):
+        exit_code, output = invoke_cli(
+            [
+                "-c",
+                str(config_path),
+                "-i",
+                DEFAULT_VIDEO_PATH,
+                "time",
+                "-e",
+                "1",
+                DEFAULT_DETECTOR,
+                "split-video",
+                *args,
+            ]
+        )
+        assert exit_code == 0, output
+
+    assert ffmpeg_args == [expected_args] * 3
+
+
 @pytest.mark.skipif(condition=not is_mkvmerge_available(), reason="mkvmerge is not available")
 def test_cli_split_video_mkvmerge(tmp_path: Path):
     """Test `split-video` command using mkvmerge."""
