@@ -1358,6 +1358,9 @@ def split_video_command(
         error = "The split-video command is incompatible with image sequences/URLs."
         raise click.BadParameter(error, param_hint="split-video")
 
+    if args is not None and not args.strip(" "):
+        args = ""
+
     # Overwrite flags if no encoder flags/options were set via the CLI to avoid conflicting options
     # (e.g. `--copy` should override any `high-quality = yes` setting in the config file).
     if not (mkvmerge or copy or high_quality or args or rate_factor or preset):

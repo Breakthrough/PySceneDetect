@@ -109,6 +109,9 @@ def test_split_video_ffmpeg_formatter(tmp_path, test_movie_clip):
 @pytest.mark.parametrize(
     ("arg_override", "expected"),
     [
+        ("", []),
+        (" ", []),
+        ("    ", []),
         ("-c:v libx264  -crf 30", ["-c:v", "libx264", "-crf", "30"]),
         (" -c:v libx264 -crf 30", ["-c:v", "libx264", "-crf", "30"]),
         ("-c:v libx264 -crf 30 ", ["-c:v", "libx264", "-crf", "30"]),

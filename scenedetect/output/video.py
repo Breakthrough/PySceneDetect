@@ -276,7 +276,8 @@ def split_video_ffmpeg(
             $VIDEO_NAME, $SCENE_NUMBER, $START_TIME, $END_TIME, $START_FRAME, $END_FRAME
         video_name: Name of the video to be substituted in output_file_template. If not
             passed will be calculated from input_video_path automatically.
-        arg_override: Allows overriding the arguments passed to ffmpeg for encoding.
+        arg_override: Allows overriding the arguments passed to ffmpeg for encoding. An empty or
+            all-space value passes no extra arguments; omitting it uses the default.
         show_progress: If True, will show progress bar provided by tqdm (if installed).
         show_output: If True, will show output from ffmpeg for first split.
         suppress_output: [DEPRECATED] DO NOT USE. For backwards compatibility only.
