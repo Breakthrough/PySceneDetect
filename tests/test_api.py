@@ -30,19 +30,17 @@ def test_api_detect_closes_stream_on_return_and_error(test_video_file: str, tmp_
     import shutil
     from unittest.mock import MagicMock
 
-    import scenedetect
-    from scenedetect import ContentDetector, detect
+    from scenedetect import ContentDetector, detect, open_video
 
-    real_open_video = scenedetect.open_video
     opened_streams = []
 
     def tracking_open_video(*args, **kwargs):
-        stream = real_open_video(*args, **kwargs)
+        stream = open_video(*args, **kwargs)
         stream.close = MagicMock(wraps=stream.close)
         opened_streams.append(stream)
         return stream
 
-    monkeypatch.setattr(scenedetect, "open_video", tracking_open_video)
+    monkeypatch.setattr("scenedetect.open_video", tracking_open_video)
 
     normal_copy = tmp_path / "normal.mp4"
     shutil.copyfile(test_video_file, normal_copy)

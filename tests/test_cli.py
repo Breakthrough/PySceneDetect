@@ -38,7 +38,6 @@ import numpy as np
 import pytest
 
 import scenedetect
-import scenedetect._cli.config as config_module
 from scenedetect._cli.config import ConfigLoadFailure, ConfigRegistry
 from scenedetect._cli.context import CliContext
 from scenedetect.output import is_ffmpeg_available, is_mkvmerge_available
@@ -521,7 +520,7 @@ def _default_to_cp1252(monkeypatch: pytest.MonkeyPatch):
             kwargs.setdefault("encoding", "cp1252")
         return open(file, mode, *args, **kwargs)
 
-    monkeypatch.setattr(config_module, "open", cp1252_open, raising=False)
+    monkeypatch.setattr("scenedetect._cli.config.open", cp1252_open, raising=False)
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
@@ -536,7 +535,7 @@ def test_config_file_read_as_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_config_file_invalid_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """A config file that is not valid UTF-8 must be reported as a config error."""
-    monkeypatch.setattr(config_module, "DEBUG_MODE", False)  # Debug mode re-raises the cause.
+    monkeypatch.setattr("scenedetect._cli.config.DEBUG_MODE", False)  # Debug mode re-raises.
     config_path = tmp_path.joinpath("config.cfg")
     config_path.write_bytes(b"[global]\noutput = \xff\n")
     with pytest.raises(ConfigLoadFailure) as ex:

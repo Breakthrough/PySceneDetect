@@ -876,5 +876,11 @@ Major breaking release that overhauls how time is managed. Rather than assigning
     - A doubled space can no longer be used to pass an empty value to ffmpeg
     - An all-space `-a` is now the same as `-a ""`: config file `args` apply, then the built-in defaults
     - An empty or all-space `arg_override` now runs ffmpeg with no extra encoding or `-map` arguments, instead of failing
+ - [bugfix] The `detect-threshold` fade bias parameter is now correctly parsed as a percentage value (-100 to 100) in both the CLI and config file [#625](https://github.com/Breakthrough/PySceneDetect/issues/625)
+ - [bugfix] A crop region that ends on the last row/column of the frame no longer emits an erroneus "crop ends outside of video boundary" warning. The frame size used to select auto downscale was also one pixel too large [#623](https://github.com/Breakthrough/PySceneDetect/issues/623)
+ - [bugfix] `scenedetect.detect()` now closes the video when it returns or raises an exception. Previously the file stayed open, so on Windows it could not be deleted or moved right after the call [#616](https://github.com/Breakthrough/PySceneDetect/pull/616)
+ - [bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark [#633](https://github.com/Breakthrough/PySceneDetect/pull/633)
+    - Previously, Windows defaulted to using the system code page on Python <= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale
+    - Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.
  - [general] Updates to Windows distributions:
     - Python 3.13 -> Python 3.14
