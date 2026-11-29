@@ -1091,6 +1091,14 @@
 <li>An empty or all-space <code>arg_override</code> now runs ffmpeg with no extra encoding or <code>-map</code> arguments, instead of failing</li>
 </ul>
 </li>
+<li>[bugfix] The <code>detect-threshold</code> fade bias parameter is now correctly parsed as a percentage value (-100 to 100) in both the CLI and config file <a href="https://github.com/Breakthrough/PySceneDetect/issues/625">#625</a></li>
+<li>[bugfix] A crop region that ends on the last row/column of the frame no longer emits an erroneus "crop ends outside of video boundary" warning. The frame size used to select auto downscale was also one pixel too large <a href="https://github.com/Breakthrough/PySceneDetect/issues/623">#623</a></li>
+<li>[bugfix] <code>scenedetect.detect()</code> now closes the video when it returns or raises an exception. Previously the file stayed open, so on Windows it could not be deleted or moved right after the call <a href="https://github.com/Breakthrough/PySceneDetect/pull/616">#616</a></li>
+<li>[bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark <a href="https://github.com/Breakthrough/PySceneDetect/pull/633">#633</a><ul>
+<li>Previously, Windows defaulted to using the system code page on Python &lt;= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale</li>
+<li>Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.</li>
+</ul>
+</li>
 <li>[general] Updates to Windows distributions:<ul>
 <li>Python 3.13 -&gt; Python 3.14</li>
 </ul>
