@@ -804,10 +804,10 @@ class ConfigRegistry:
         # Try to load and parse the config file at `path`.
         config = ConfigParser()
         try:
-            with open(path) as config_file:
+            with open(path, encoding="utf-8-sig") as config_file:
                 config_file_contents = config_file.read()
             config.read_string(config_file_contents, source=path)
-        except (ConfigParserError, OSError) as ex:
+        except (ConfigParserError, OSError, UnicodeDecodeError) as ex:
             if DEBUG_MODE:
                 raise
             raise ConfigLoadFailure(self._init_log, reason=ex) from None

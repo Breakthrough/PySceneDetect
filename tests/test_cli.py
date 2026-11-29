@@ -38,6 +38,7 @@ import numpy as np
 import pytest
 
 import scenedetect
+import scenedetect._cli.config as config_module
 from scenedetect._cli.config import ConfigLoadFailure, ConfigRegistry
 from scenedetect._cli.context import CliContext
 from scenedetect.output import is_ffmpeg_available, is_mkvmerge_available
@@ -453,6 +454,54 @@ def test_cli_kernel_size_accepts_valid(command: str, kernel_size: str):
     assert exit_code == 0
 
 
+def _write_fade_video(path: Path) -> None:
+    """25 FPS video: 30 bright frames, a 10 frame fade out, 20 black frames, a 10 frame fade in,
+    then 30 bright frames. The fade out starts at frame 30 and the fade in ends at frame 69."""
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"MJPG"), 25.0, (64, 48))
+    levels = [200] * 30
+    levels += [int(200 * (1 - (i + 1) / 10)) for i in range(10)]
+    levels += [0] * 20
+    levels += [int(200 * (i + 1) / 10) for i in range(10)]
+    levels += [200] * 30
+    for level in levels:
+        writer.write(np.full((48, 64, 3), level, dtype=np.uint8))
+    writer.release()
+
+
+@pytest.mark.parametrize("fade_bias", ["-100", "-50", "0", "50", "100"])
+def test_cli_detect_threshold_fade_bias_is_a_percent(tmp_path: Path, fade_bias: str):
+    """--fade-bias is a percent from -100 to 100, so the cut stays between the fade out and the
+    fade in, and a bias of 0 is the middle of both."""
+    video = tmp_path / "fade.avi"
+    _write_fade_video(video)
+    scenes = tmp_path / "scenes.csv"
+    exit_code, output = invoke_cli(
+        [
+            "-i",
+            str(video),
+            "detect-threshold",
+            "--threshold",
+            "12",
+            "--fade-bias",
+            fade_bias,
+            "list-scenes",
+            "-o",
+            str(tmp_path),
+            "-f",
+            scenes.name,
+            "-q",
+        ]
+    )
+    assert exit_code == 0, output
+    rows = scenes.read_text().splitlines()[2:]
+    assert len(rows) == 2
+    cut_frame = int(rows[1].split(",")[1]) - 1
+    # The fade out is detected at frame 39 and the fade in at frame 60 (0-based), and the cut
+    # lands at (1 + bias) / 2 of the way between them.
+    expected = 39 + round(21 * (1.0 + int(fade_bias) / 100.0) / 2.0)
+    assert abs(cut_frame - expected) <= 1
+
+
 @pytest.mark.parametrize("command", ["detect-content", "detect-adaptive"])
 def test_cli_kernel_size_config_file_rejects_one(tmp_path: Path, command: str):
     """A config file kernel-size of 1 must be rejected when loading, like other invalid sizes."""
@@ -461,6 +510,38 @@ def test_cli_kernel_size_config_file_rejects_one(tmp_path: Path, command: str):
     with pytest.raises(ConfigLoadFailure) as ex:
         ConfigRegistry(str(config_path))
     assert any("odd integer >= 3" in message for _, message in ex.value.init_log)
+
+
+def _default_to_cp1252(monkeypatch: pytest.MonkeyPatch):
+    """Make the config module open text files as cp1252 when no encoding is given, so reads that
+    depend on the locale fail on every platform."""
+
+    def cp1252_open(file, mode="r", *args, **kwargs):
+        if "b" not in mode:
+            kwargs.setdefault("encoding", "cp1252")
+        return open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(config_module, "open", cp1252_open, raising=False)
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_config_file_read_as_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, encoding: str):
+    """Config files are UTF-8 (with or without a byte order mark) regardless of the locale."""
+    _default_to_cp1252(monkeypatch)
+    config_path = tmp_path.joinpath("config.cfg")
+    config_path.write_text("[global]\noutput = Łukasz ✨\n", encoding=encoding)
+    config = ConfigRegistry(str(config_path))
+    assert config.get_value("global", "output") == "Łukasz ✨"
+
+
+def test_config_file_invalid_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A config file that is not valid UTF-8 must be reported as a config error."""
+    monkeypatch.setattr(config_module, "DEBUG_MODE", False)  # Debug mode re-raises the cause.
+    config_path = tmp_path.joinpath("config.cfg")
+    config_path.write_bytes(b"[global]\noutput = \xff\n")
+    with pytest.raises(ConfigLoadFailure) as ex:
+        ConfigRegistry(str(config_path))
+    assert isinstance(ex.value.reason, UnicodeDecodeError)
 
 
 @pytest.mark.parametrize("command", ["detect-content", "detect-adaptive"])
@@ -744,6 +825,47 @@ def test_cli_split_video_ffmpeg(tmp_path: Path):
         '-i {VIDEO} {DETECTOR} split-video -c -a "-c:v libx264"',
         output_dir=tmp_path,
     )
+
+
+@pytest.mark.parametrize(
+    ("config", "expected_args"),
+    [
+        ("", "-map 0:v:0 -map 0:a? -map 0:s? -c:v libx264 -preset veryfast -crf 22 -c:a aac"),
+        ("[split-video]\nargs = -c:v libx265 -c:a aac\n", "-c:v libx265 -c:a aac"),
+    ],
+)
+def test_cli_split_video_empty_args_use_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: str, expected_args: str
+):
+    """Empty and all-space -a values should behave like omitting the option."""
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text(config)
+    ffmpeg_args = []
+
+    def split_video_ffmpeg(**kwargs):
+        ffmpeg_args.append(kwargs["arg_override"])
+        return 0
+
+    monkeypatch.setattr("scenedetect._cli.check_split_video_requirements", lambda **kwargs: None)
+    monkeypatch.setattr("scenedetect._cli.commands.split_video_ffmpeg", split_video_ffmpeg)
+    for args in ([], ["-a", ""], ["-a", "   "]):
+        exit_code, output = invoke_cli(
+            [
+                "-c",
+                str(config_path),
+                "-i",
+                DEFAULT_VIDEO_PATH,
+                "time",
+                "-e",
+                "1",
+                DEFAULT_DETECTOR,
+                "split-video",
+                *args,
+            ]
+        )
+        assert exit_code == 0, output
+
+    assert ffmpeg_args == [expected_args] * 3
 
 
 @pytest.mark.skipif(condition=not is_mkvmerge_available(), reason="mkvmerge is not available")
