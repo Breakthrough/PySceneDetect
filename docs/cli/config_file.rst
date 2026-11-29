@@ -17,7 +17,7 @@ Specify a config file with ``-c`` / ``--config``. If you do not pass ``-c``, PyS
  * macOS:
      * ``~/Library/Application Support/PySceneDetect/scenedetect.cfg``
 
-Run ``scenedetect --help`` to see the exact path on your system. Command-line options override values in the config file. Most CLI options can be set in a config file, and some options are config-file only. The :ref:`Sections <config_file-sections>` reference below lists every key, its default value, and its matching CLI option. Lines starting with ``#`` are comments and are ignored.
+Run ``scenedetect --help`` to see the exact path on your system. Command-line options override values in the config file. Most CLI options can be set in a config file, and some options are config-file only. The :ref:`Sections <config_file-sections>` reference below lists every key, its default value, and its matching CLI option. Lines starting with ``#`` are comments and are ignored. The file must be saved as UTF-8.
 
 The syntax of a config file is:
 

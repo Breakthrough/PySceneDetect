@@ -38,6 +38,7 @@ import numpy as np
 import pytest
 
 import scenedetect
+import scenedetect._cli.config as config_module
 from scenedetect._cli.config import ConfigLoadFailure, ConfigRegistry
 from scenedetect._cli.context import CliContext
 from scenedetect.output import is_ffmpeg_available, is_mkvmerge_available
@@ -509,6 +510,38 @@ def test_cli_kernel_size_config_file_rejects_one(tmp_path: Path, command: str):
     with pytest.raises(ConfigLoadFailure) as ex:
         ConfigRegistry(str(config_path))
     assert any("odd integer >= 3" in message for _, message in ex.value.init_log)
+
+
+def _default_to_cp1252(monkeypatch: pytest.MonkeyPatch):
+    """Make the config module open text files as cp1252 when no encoding is given, so reads that
+    depend on the locale fail on every platform."""
+
+    def cp1252_open(file, mode="r", *args, **kwargs):
+        if "b" not in mode:
+            kwargs.setdefault("encoding", "cp1252")
+        return open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(config_module, "open", cp1252_open, raising=False)
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_config_file_read_as_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, encoding: str):
+    """Config files are UTF-8 (with or without a byte order mark) regardless of the locale."""
+    _default_to_cp1252(monkeypatch)
+    config_path = tmp_path.joinpath("config.cfg")
+    config_path.write_text("[global]\noutput = Łukasz ✨\n", encoding=encoding)
+    config = ConfigRegistry(str(config_path))
+    assert config.get_value("global", "output") == "Łukasz ✨"
+
+
+def test_config_file_invalid_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A config file that is not valid UTF-8 must be reported as a config error."""
+    monkeypatch.setattr(config_module, "DEBUG_MODE", False)  # Debug mode re-raises the cause.
+    config_path = tmp_path.joinpath("config.cfg")
+    config_path.write_bytes(b"[global]\noutput = \xff\n")
+    with pytest.raises(ConfigLoadFailure) as ex:
+        ConfigRegistry(str(config_path))
+    assert isinstance(ex.value.reason, UnicodeDecodeError)
 
 
 @pytest.mark.parametrize("command", ["detect-content", "detect-adaptive"])
