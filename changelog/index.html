@@ -1085,9 +1085,10 @@
 <li>[bugfix] <code>FrameTimecode.get_timecode()</code> with <code>use_rounding=False</code> now truncates instead of sometimes rounding up the last digit. Previously 0.4996 seconds with <code>precision=2</code> gave <code>00:00:00.50</code>, and 1.99997 seconds gave <code>00:00:01.000</code> instead of <code>00:00:01.999</code>. <a href="https://github.com/Breakthrough/PySceneDetect/issues/611">#611</a></li>
 <li>[bugfix] <code>FrameTimecode.get_timecode()</code> now shows a negative time (e.g. from a negative PTS) as zero. Previously a large negative time gave output such as <code>-1:-6:00.000</code>. A negative <code>precision</code> now raises a <code>ValueError</code></li>
 <li>[bugfix] Allow image sequences as inputs when the default backend is already OpenCV <a href="https://github.com/Breakthrough/PySceneDetect/issues/620">#620</a></li>
-<li>[bugfix] Ignore extra ASCII spaces in <code>split-video -a</code>/<code>--args</code> and <code>split_video_ffmpeg(arg_override=...)</code> instead of passing empty arguments to ffmpeg, so doubled spaces no longer pass empty values <a href="https://github.com/Breakthrough/PySceneDetect/issues/634">#634</a><ul>
-<li>Breaking: an all-space CLI <code>-a</code> is treated like <code>-a ""</code> or an unset <code>-a</code>, using config-file arguments and then built-in defaults</li>
-<li>Breaking: an empty or all-space API <code>arg_override</code> adds no encoding or -map arguments to the ffmpeg command, instead of failing</li>
+<li>[bugfix] Extra spaces in <code>split-video -a</code>/<code>--args</code> and <code>split_video_ffmpeg(arg_override=...)</code> no longer make ffmpeg fail <a href="https://github.com/Breakthrough/PySceneDetect/issues/634">#634</a><ul>
+<li>A doubled space can no longer be used to pass an empty value to ffmpeg</li>
+<li>An all-space <code>-a</code> is now the same as <code>-a ""</code>: config file <code>args</code> apply, then the built-in defaults</li>
+<li>An empty or all-space <code>arg_override</code> now runs ffmpeg with no extra encoding or <code>-map</code> arguments, instead of failing</li>
 </ul>
 </li>
 <li>[general] Updates to Windows distributions:<ul>
