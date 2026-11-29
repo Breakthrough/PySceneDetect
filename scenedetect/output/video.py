@@ -313,7 +313,7 @@ def split_video_ffmpeg(
     arg_override = arg_override.replace('\\"', '"')
 
     ret_val = 0
-    ffmpeg_args = arg_override.split(" ")
+    ffmpeg_args = [arg for arg in arg_override.split(" ") if arg]
     scene_num_format = "%0"
     scene_num_format += str(max(3, math.floor(math.log(len(scene_list), 10)) + 1)) + "d"
 
