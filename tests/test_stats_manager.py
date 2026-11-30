@@ -27,12 +27,13 @@ These files will be deleted, if possible, after the tests are completed running.
 """
 
 import csv
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
 from scenedetect.backends.opencv import VideoStreamCv2
-from scenedetect.common import FrameTimecode
+from scenedetect.common import FrameTimecode, Timecode
 from scenedetect.detectors import ContentDetector
 from scenedetect.scene_manager import SceneManager
 from scenedetect.stats_manager import (
@@ -71,6 +72,53 @@ def test_metrics():
     assert stats.get_metrics(frame_key, metric_keys) == [
         metric_dict[metric_key] for metric_key in metric_keys
     ]
+
+
+def test_to_dict():
+    stats = StatsManager()
+    assert stats.to_dict() == {}
+
+    frame_10 = FrameTimecode(10, 30.0)
+    frame_2 = FrameTimecode(2, 30.0)
+    first_frame_1 = FrameTimecode(Timecode(1000, Fraction(1, 30000)), 30.0)
+    second_frame_1 = FrameTimecode(Timecode(1001, Fraction(1, 30000)), 30.0)
+    assert first_frame_1.frame_num == second_frame_1.frame_num == 1
+    assert first_frame_1 != second_frame_1
+
+    stats.set_metrics(frame_10, {"score": 10.0})
+    stats.set_metrics(5, {"integer_key": 5.0})
+    stats.set_metrics(frame_2, {"score": 2.0})
+    stats.set_metrics(first_frame_1, {"score": 1.0, "first": 1.0})
+    stats.set_metrics(second_frame_1, {"score": 1.1, "second": 1.0})
+
+    metrics = stats.to_dict()
+    keys = list(metrics)
+    assert keys == [first_frame_1, second_frame_1, frame_2, 5, frame_10]
+    assert keys[0] is first_frame_1
+    assert keys[1] is second_frame_1
+    assert keys[2] is frame_2
+    assert type(keys[3]) is int
+    assert keys[4] is frame_10
+    assert metrics[10] == {"score": 10.0}
+    assert metrics[5] == {"integer_key": 5.0}
+    assert metrics[first_frame_1] == {"score": 1.0, "first": 1.0}
+    assert metrics[second_frame_1] == {"score": 1.1, "second": 1.0}
+
+    metrics[2]["score"] = 20.0
+    assert stats.get_metrics(frame_2, ["score"]) == [2.0]
+
+
+def test_to_dict_pandas():
+    pandas = pytest.importorskip("pandas")
+    stats = StatsManager()
+    stats.set_metrics(FrameTimecode(4, 30.0), {"score": 4.0, "content": 0.4})
+    stats.set_metrics(1, {"score": 1.0, "content": 0.1})
+
+    frame_metrics = pandas.DataFrame.from_dict(stats.to_dict(), orient="index")
+
+    assert list(frame_metrics.index) == [1, 4]
+    assert list(frame_metrics.columns) == ["score", "content"]
+    assert frame_metrics.loc[4, "score"] == 4.0
 
 
 def test_detector_metrics(test_video_file):
