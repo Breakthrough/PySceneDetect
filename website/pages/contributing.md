@@ -6,17 +6,18 @@ Report bugs and request features on [the PySceneDetect issue tracker on GitHub](
 
 ## Contributing Code
 
-PySceneDetect development takes place at [github.com/Breakthrough/PySceneDetect](https://github.com/Breakthrough/PySceneDetect). Pull requests are welcome. When possible, link each pull request to an entry on [the issue tracker](https://github.com/Breakthrough/PySceneDetect/issues?q=).
+PySceneDetect development takes place at [github.com/Breakthrough/PySceneDetect](https://github.com/Breakthrough/PySceneDetect). Pull requests are welcome, please read [CONTRIBUTING.md](https://github.com/Breakthrough/PySceneDetect/blob/main/CONTRIBUTING.md) for contribution guidelines and [AI Policy](https://github.com/Breakthrough/PySceneDetect/blob/main/CONTRIBUTING.md#ai-policy).
 
-Before submitting a pull request, check that your changes meet these requirements:
+Expectations before submitting a PR:
 
-- All unit tests pass (`pytest`).
-- Linting and formatting checks pass (`ruff check` and `ruff format`).
-- New public APIs include type hints and docstrings with `Arguments:` / `Returns:` sections.
+- **Discuss Non-Trivial Changes Ahead of Time:** Small, unambiguous bug fixes can go straight to a PR, but new features, API/CLI changes, cross-backend or packaging changes, and uncertain root causes should be discussed on [the issue tracker](https://github.com/Breakthrough/PySceneDetect/issues?q=) first.
+- **Human-In-The-Loop AI Policy:** AI tools are allowed only with thorough human review and understanding; fully autonomous or unreviewed PRs will be closed. If an AI tool helped you find a workaround for a bug whose root cause you are unsure of, please open a bug report with your findings instead of an unsolicited PR.
+- **Avoid Trivial PRs:** Standalone PRs fixing minor spelling, grammar, or whitespace issues that do not affect comprehension or functionality may be closed without merging (fixes for broken commands, links, code examples, or misleading docs remain welcome).
+- **Verify Locally and Extensively:** Unit tests pass (`pytest`), linting and formatting pass (`ruff check` and `ruff format`), type checking passes (`pyright`), new public APIs include type hints and NumPy-style docstrings, and CLI doc changes are regenerated with `python docs/generate_cli_docs.py`.
 
 When working on repository branches, use a descriptive prefix matching the change: `feature/<name>`, `issue/<num>-<desc>`, `fix/<name>`, `docs/<name>`, or `website/<name>` for website updates.
 
-PySceneDetect is released under the BSD 3-Clause License, and all submitted code must comply with this license (see [License & Copyright](copyright.md)).
+Submitted code must comply with the project's license terms, and must never incorporate code under incompatible licenses (see [License & Copyright](copyright.md)).
 
 ## Features That Need Help
 
