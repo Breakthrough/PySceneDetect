@@ -108,19 +108,6 @@ def test_to_dict():
     assert stats.get_metrics(frame_2, ["score"]) == [2.0]
 
 
-def test_to_dict_pandas():
-    pandas = pytest.importorskip("pandas")
-    stats = StatsManager()
-    stats.set_metrics(FrameTimecode(4, 30.0), {"score": 4.0, "content": 0.4})
-    stats.set_metrics(1, {"score": 1.0, "content": 0.1})
-
-    frame_metrics = pandas.DataFrame.from_dict(stats.to_dict(), orient="index")
-
-    assert list(frame_metrics.index) == [1, 4]
-    assert list(frame_metrics.columns) == ["score", "content"]
-    assert frame_metrics.loc[4, "score"] == 4.0
-
-
 def test_detector_metrics(test_video_file):
     """Test passing StatsManager to a SceneManager and using it for storing the frame metrics
     from a ContentDetector.

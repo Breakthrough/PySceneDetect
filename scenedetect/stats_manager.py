@@ -157,9 +157,8 @@ class StatsManager:
 
         Keys are stored keys: ``FrameTimecode`` for metrics set during detection, or 0-based
         ``int`` frame numbers (e.g. from ``set_metrics(5, ...)`` or deprecated CSV loading).
-        A ``FrameTimecode`` hashes and compares equal to its 0-based ``frame_num``, so
-        ``result[5]`` (and ``DataFrame.loc[5]``) finds CFR frame 5. The CSV ``Frame Number``
-        column is 1-based. Unlike ``save_to_csv()``, which skips int keys, this includes them.
+        Frame numbers are estimates on VFR video (#569), so frames should be looked up using
+        these returned keys. Unlike ``save_to_csv()``, which skips int keys, this includes them.
 
         Example::
 
