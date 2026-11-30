@@ -237,15 +237,16 @@
 <h2 id="reporting-bugs">Reporting Bugs</h2>
 <p>Report bugs and request features on <a href="https://github.com/Breakthrough/PySceneDetect/issues">the PySceneDetect issue tracker on GitHub</a>. Before <a href="https://github.com/Breakthrough/PySceneDetect/issues/new/choose">opening a new issue</a>, search <a href="https://github.com/Breakthrough/PySceneDetect/issues?q=">existing issues</a> to check for known fixes or workarounds. Adding reproduction details to an existing report is also helpful.</p>
 <h2 id="contributing-code">Contributing Code</h2>
-<p>PySceneDetect development takes place at <a href="https://github.com/Breakthrough/PySceneDetect">github.com/Breakthrough/PySceneDetect</a>. Pull requests are welcome. When possible, link each pull request to an entry on <a href="https://github.com/Breakthrough/PySceneDetect/issues?q=">the issue tracker</a>.</p>
-<p>Before submitting a pull request, check that your changes meet these requirements:</p>
+<p>PySceneDetect development takes place at <a href="https://github.com/Breakthrough/PySceneDetect">github.com/Breakthrough/PySceneDetect</a>. Pull requests are welcome, please read <a href="https://github.com/Breakthrough/PySceneDetect/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> for contribution guidelines and <a href="https://github.com/Breakthrough/PySceneDetect/blob/main/CONTRIBUTING.md#ai-policy">AI Policy</a>.</p>
+<p>Expectations before submitting a PR:</p>
 <ul>
-<li>All unit tests pass (<code>pytest</code>).</li>
-<li>Linting and formatting checks pass (<code>ruff check</code> and <code>ruff format</code>).</li>
-<li>New public APIs include type hints and docstrings with <code>Arguments:</code> / <code>Returns:</code> sections.</li>
+<li><strong>Discuss Non-Trivial Changes Ahead of Time:</strong> Small, unambiguous bug fixes can go straight to a PR, but new features, API/CLI changes, cross-backend or packaging changes, and uncertain root causes should be discussed on <a href="https://github.com/Breakthrough/PySceneDetect/issues?q=">the issue tracker</a> first.</li>
+<li><strong>Human-In-The-Loop AI Policy:</strong> AI tools are allowed only with thorough human review and understanding; fully autonomous or unreviewed PRs will be closed. If an AI tool helped you find a workaround for a bug whose root cause you are unsure of, please open a bug report with your findings instead of an unsolicited PR.</li>
+<li><strong>Avoid Trivial PRs:</strong> Standalone PRs fixing minor spelling, grammar, or whitespace issues that do not affect comprehension or functionality may be closed without merging (fixes for broken commands, links, code examples, or misleading docs remain welcome).</li>
+<li><strong>Verify Locally and Extensively:</strong> Unit tests pass (<code>pytest</code>), linting and formatting pass (<code>ruff check</code> and <code>ruff format</code>), type checking passes (<code>pyright</code>), new public APIs include type hints and NumPy-style docstrings, and CLI doc changes are regenerated with <code>python docs/generate_cli_docs.py</code>.</li>
 </ul>
 <p>When working on repository branches, use a descriptive prefix matching the change: <code>feature/&lt;name&gt;</code>, <code>issue/&lt;num&gt;-&lt;desc&gt;</code>, <code>fix/&lt;name&gt;</code>, <code>docs/&lt;name&gt;</code>, or <code>website/&lt;name&gt;</code> for website updates.</p>
-<p>PySceneDetect is released under the BSD 3-Clause License, and all submitted code must comply with this license (see <a href="/copyright/">License &amp; Copyright</a>).</p>
+<p>Submitted code must comply with the project's license terms, and must never incorporate code under incompatible licenses (see <a href="/copyright/">License &amp; Copyright</a>).</p>
 <h2 id="features-that-need-help">Features That Need Help</h2>
 <p>These areas are open for community contributions. Open an issue on GitHub to discuss an approach before writing a large change.</p>
 <h3 id="flash-suppression">Flash suppression</h3>
