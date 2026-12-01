@@ -872,4 +872,16 @@ Major breaking release that overhauls how time is managed. Rather than assigning
  - [bugfix] `FrameTimecode.get_timecode()` with `use_rounding=False` now truncates instead of sometimes rounding up the last digit. Previously 0.4996 seconds with `precision=2` gave `00:00:00.50`, and 1.99997 seconds gave `00:00:01.000` instead of `00:00:01.999`. [#611](https://github.com/Breakthrough/PySceneDetect/issues/611)
  - [bugfix] `FrameTimecode.get_timecode()` now shows a negative time (e.g. from a negative PTS) as zero. Previously a large negative time gave output such as `-1:-6:00.000`. A negative `precision` now raises a `ValueError`
  - [bugfix] Allow image sequences as inputs when the default backend is already OpenCV [#620](https://github.com/Breakthrough/PySceneDetect/issues/620)
- - [bugfix] Opening a file without a video stream (e.g. audio only) now raises `VideoOpenFailure` with both the OpenCV and PyAV backends. Previously PyAV raised an `IndexError`, and OpenCV on Windows opened it with a 0x0 frame size and detection failed with an `AssertionError`
+ - [bugfix] Extra spaces in `split-video -a`/`--args` and `split_video_ffmpeg(arg_override=...)` no longer make ffmpeg fail [#634](https://github.com/Breakthrough/PySceneDetect/issues/634)
+    - A doubled space can no longer be used to pass an empty value to ffmpeg
+    - An all-space `-a` is now the same as `-a ""`: config file `args` apply, then the built-in defaults
+    - An empty or all-space `arg_override` now runs ffmpeg with no extra encoding or `-map` arguments, instead of failing
+ - [bugfix] The `detect-threshold` fade bias parameter is now correctly parsed as a percentage value (-100 to 100) in both the CLI and config file [#625](https://github.com/Breakthrough/PySceneDetect/issues/625)
+ - [bugfix] A crop region that ends on the last row/column of the frame no longer emits an erroneus "crop ends outside of video boundary" warning. The frame size used to select auto downscale was also one pixel too large [#623](https://github.com/Breakthrough/PySceneDetect/issues/623)
+ - [bugfix] `scenedetect.detect()` now closes the video when it returns or raises an exception. Previously the file stayed open, so on Windows it could not be deleted or moved right after the call [#616](https://github.com/Breakthrough/PySceneDetect/pull/616)
+ - [bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark [#633](https://github.com/Breakthrough/PySceneDetect/pull/633)
+    - Previously, Windows defaulted to using the system code page on Python <= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale
+    - Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.
+ - [bugfix] The PyAV backend now raises `VideoOpenFailure` instead of `IndexError` if the input has no video stream (e.g. audio only) [#630](https://github.com/Breakthrough/PySceneDetect/issues/630)
+ - [general] Updates to Windows distributions:
+    - Python 3.13 -> Python 3.14

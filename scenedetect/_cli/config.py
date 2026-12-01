@@ -36,6 +36,10 @@ from scenedetect.scene_manager import Interpolation
 
 PYAV_THREADING_MODES = ["NONE", "SLICE", "FRAME", "AUTO"]
 
+# Config files are read as UTF-8 on all platforms. The `-sig` form also skips a byte order mark at
+# the start of the file, if there is one (e.g. from older versions of Windows Notepad).
+_CONFIG_FILE_ENCODING = "utf-8-sig"
+
 LogMessage = tuple[int, str]
 
 
@@ -804,10 +808,10 @@ class ConfigRegistry:
         # Try to load and parse the config file at `path`.
         config = ConfigParser()
         try:
-            with open(path) as config_file:
+            with open(path, encoding=_CONFIG_FILE_ENCODING) as config_file:
                 config_file_contents = config_file.read()
             config.read_string(config_file_contents, source=path)
-        except (ConfigParserError, OSError) as ex:
+        except (ConfigParserError, OSError, UnicodeDecodeError) as ex:
             if DEBUG_MODE:
                 raise
             raise ConfigLoadFailure(self._init_log, reason=ex) from None

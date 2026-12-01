@@ -106,6 +106,36 @@ def test_split_video_ffmpeg_formatter(tmp_path, test_movie_clip):
     assert len(entries) == len(scenes)
 
 
+@pytest.mark.parametrize(
+    ("arg_override", "expected"),
+    [
+        ("", []),
+        (" ", []),
+        ("    ", []),
+        ("-c:v libx264  -crf 30", ["-c:v", "libx264", "-crf", "30"]),
+        (" -c:v libx264 -crf 30", ["-c:v", "libx264", "-crf", "30"]),
+        ("-c:v libx264 -crf 30 ", ["-c:v", "libx264", "-crf", "30"]),
+        ("   -c:v libx264   -crf 30   ", ["-c:v", "libx264", "-crf", "30"]),
+        ("-metadata title=a\u3000b", ["-metadata", "title=a\u3000b"]),
+    ],
+)
+def test_split_video_ffmpeg_arg_override_whitespace(tmp_path, monkeypatch, arg_override, expected):
+    calls = []
+    monkeypatch.setattr(
+        "scenedetect.output.video.invoke_command", lambda call: calls.append(call) or 0
+    )
+    scenes = [(FrameTimecode(0, 30.0), FrameTimecode(30, 30.0))]
+
+    assert (
+        split_video_ffmpeg("video.mp4", scenes, output_dir=tmp_path, arg_override=arg_override) == 0
+    )
+
+    assert len(calls) == 1
+    duration_index = calls[0].index("-t")
+    assert calls[0][duration_index + 2 : -2] == expected
+    assert calls[0][-2:] == ["-sn", str(tmp_path / "video-Scene-001.mp4")]
+
+
 # TODO: Add tests for `split_video_mkvmerge`.
 
 
