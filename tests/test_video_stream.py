@@ -364,6 +364,9 @@ def test_no_video_stream(vs_type: ty.Callable[..., VideoStream], tmp_path):
     """Opening a file with only an audio stream must raise VideoOpenFailure."""
     if vs_type is VideoStreamMoviePy:
         pytest.skip("MoviePy already rejects this file with an OSError.")
+    # OpenCV opens this file with MSMF on Windows: https://github.com/opencv/opencv/issues/31215
+    if vs_type is VideoStreamCv2 and os.name == "nt":
+        pytest.skip("MSMF opens audio-only files (opencv/opencv#31215).")
     path = str(tmp_path / "audio_only.wav")
     with wave.open(path, "wb") as audio:
         audio.setnchannels(1)

@@ -24,6 +24,7 @@ import pytest
 
 from scenedetect import ContentDetector, SceneManager
 from scenedetect.backends.opencv import VideoCaptureAdapter, VideoStreamCv2
+from scenedetect.video_stream import VideoOpenFailure
 
 GROUND_TRUTH_CAPTURE_ADAPTER_TEST = [1, 90, 210]
 GROUND_TRUTH_CAPTURE_ADAPTER_CALLBACK_TEST = [180, 394]
@@ -60,6 +61,49 @@ def test_open_png_sequence_skips_ffmpeg_probe(test_image_sequence: str, monkeypa
     assert calls == [(test_image_sequence, cv2.CAP_IMAGES)] * 2
     assert sequence.capture.getBackendName() == "CV_IMAGES"
     assert sequence.read() is not False
+
+
+@pytest.mark.parametrize("backend", ["MSMF", "FFMPEG"])
+@pytest.mark.parametrize("name", ["video.mp4", "100% video.mp4", "http://a/video.mp4"])
+def test_zero_frame_size_is_only_rejected_with_msmf(name: str, backend: str, monkeypatch, tmp_path):
+    """MSMF reports a frame size of 0x0 if there is no video stream, and reading from it hangs.
+    Other backends can report 0x0 for valid videos, so they must not be rejected.
+
+    See https://github.com/opencv/opencv/issues/31215 for details."""
+
+    class FakeCapture:
+        released = False
+
+        def __init__(self, *args):
+            pass
+
+        def isOpened(self):
+            return True
+
+        def getBackendName(self):
+            return backend
+
+        def get(self, prop):
+            return 0.0 if prop in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT) else 25.0
+
+        def set(self, prop, value):
+            return True
+
+        def release(self):
+            FakeCapture.released = True
+
+    path = name
+    if "://" not in name:
+        (tmp_path / name).touch()
+        path = str(tmp_path / name)
+    monkeypatch.setattr(cv2, "VideoCapture", FakeCapture)
+    if backend == "MSMF":
+        with pytest.raises(VideoOpenFailure, match="No video stream"):
+            VideoStreamCv2(path)
+        assert FakeCapture.released
+    else:
+        assert VideoStreamCv2(path).frame_size == (0, 0)
+        assert not FakeCapture.released
 
 
 def test_capture_adapter(test_movie_clip: str):
