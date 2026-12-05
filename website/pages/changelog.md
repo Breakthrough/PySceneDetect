@@ -883,5 +883,6 @@ Major breaking release that overhauls how time is managed. Rather than assigning
  - [bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark [#633](https://github.com/Breakthrough/PySceneDetect/pull/633)
     - Previously, Windows defaulted to using the system code page on Python <= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale
     - Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.
+ - [bugfix] The PyAV backend now raises `VideoOpenFailure` instead of `IndexError` if the input has no video stream (e.g. audio only) [#630](https://github.com/Breakthrough/PySceneDetect/issues/630)
  - [general] Updates to Windows distributions:
     - Python 3.13 -> Python 3.14

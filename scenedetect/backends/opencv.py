@@ -396,6 +396,17 @@ class VideoStreamCv2(VideoStream):
                 "Ensure file is valid video and system dependencies are up to date.\n"
             )
 
+        # On Windows, MSMF can open inputs without a video stream (e.g. audio only) as 0x0, and
+        # reading from them hangs (https://github.com/opencv/opencv/issues/31215). Other backends
+        # can also report 0x0, but for valid videos (e.g. if the video starts late).
+        if (
+            not self._is_device
+            and cap.getBackendName() == "MSMF"
+            and (cap.get(cv2.CAP_PROP_FRAME_WIDTH) <= 0 or cap.get(cv2.CAP_PROP_FRAME_HEIGHT) <= 0)
+        ):
+            cap.release()
+            raise VideoOpenFailure("No video stream found in input.")
+
         # Display an error if the video codec type seems unsupported (#86) as this indicates
         # potential video corruption, or may explain missing frames. We only perform this check
         # for video files on-disk (skipped for devices, image sequences, streams, etc...).
