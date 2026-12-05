@@ -84,7 +84,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .[dev]
-          pip install opentimelineio pillow psutil pytest
+          # TODO(https://github.com/AcademySoftwareFoundation/OpenTimelineIO/issues/1968):
+          # Remove the marker when OpenTimelineIO has wheels for Python 3.14. The source build
+          # fails on Windows. The OTIO release test skips if the package is not installed.
+          pip install "opentimelineio; python_version < '3.14'" pillow psutil pytest
       - name: Run release tests
         run: pytest -m release -vv --ignore=tests/release/test_long_video_stress.py
 
