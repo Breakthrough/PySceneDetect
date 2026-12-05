@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Stats Manager &#8212; PySceneDetect 0.7.3 documentation</title>
+    <title>Stats Manager &#8212; PySceneDetect 0.7.4 documentation</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/alabaster.css" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css" />
@@ -45,10 +45,6 @@
     }
   </script>
   <script type="module">
-    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("https://unpkg.com/@oddbird/popover-polyfill@0.6.1/dist/popover.min.js").catch(() => {});
-    }
-
     (() => {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) {
@@ -266,7 +262,7 @@
       <a href="../examples.html">Examples</a>
     </nav>
     <div class="psd-topbar-meta">
-      <div class="psd-version-switcher" data-release="0.7.3" data-page-rel="api/stats_manager.html" data-latest-version="0.7.3">
+      <div class="psd-version-switcher" data-release="0.7.4" data-page-rel="api/stats_manager.html" data-latest-version="0.7.4">
         <button
           type="button"
           class="psd-version-btn"
@@ -275,7 +271,7 @@
           aria-expanded="false"
         >
           <span class="psd-sr-only">Documentation version: </span>
-          <span class="psd-version-label">v0.7.3</span>
+          <span class="psd-version-label">v0.7.4</span>
           <svg class="psd-version-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="psd-version-menu" class="psd-version-menu" popover="auto">
@@ -286,7 +282,7 @@
                   href="https://www.scenedetect.com/docs/latest/api/stats_manager.html"
                   data-version-slug="latest" aria-current="true"
                 >
-                  <span class="psd-version-item-label">v0.7.3 (latest)</span>
+                  <span class="psd-version-item-label">v0.7.4 (latest)</span>
                   <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 </a>
               </li>
@@ -300,6 +296,15 @@
                 </a>
               </li>
               <li class="psd-version-divider" role="presentation"></li>
+              <li>
+                <a
+                  href="https://www.scenedetect.com/docs/0.7.3/api/stats_manager.html"
+                  data-version-slug="0.7.3"
+                >
+                  <span class="psd-version-item-label">v0.7.3</span>
+                  <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </a>
+              </li>
               <li>
                 <a
                   href="https://www.scenedetect.com/docs/0.7.2/api/stats_manager.html"
@@ -374,7 +379,7 @@
 <span id="scenedetect-stats-manager"></span><h1>Stats Manager<a class="headerlink" href="#stats-manager" title="Permalink to this heading">¶</a></h1>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>CLI: <a class="reference internal" href="../cli.html#cmdoption-scenedetect-s"><code class="xref std std-option docutils literal notranslate"><span class="pre">-s/--stats</span></code></a></p>
+<p><strong>Command Line:</strong> <a class="reference internal" href="../cli.html#cmdoption-scenedetect-s"><code class="xref std std-option docutils literal notranslate"><span class="pre">-s/--stats</span></code></a></p>
 </div>
 <span class="target" id="module-scenedetect.stats_manager"></span><p><code class="docutils literal notranslate"><span class="pre">scenedetect.stats_manager</span></code> Module</p>
 <p>This module contains the <a class="reference internal" href="#scenedetect.stats_manager.StatsManager" title="scenedetect.stats_manager.StatsManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">StatsManager</span></code></a> class, which provides a key-value store for each
@@ -511,6 +516,28 @@ False otherwise.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="scenedetect.stats_manager.StatsManager.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#scenedetect.stats_manager.StatsManager.to_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p>Convert all stored metrics to a plain Python dictionary.</p>
+<p>Keys are stored keys: <code class="docutils literal notranslate"><span class="pre">FrameTimecode</span></code> for metrics set during detection, or 0-based
+<code class="docutils literal notranslate"><span class="pre">int</span></code> frame numbers (e.g. from <code class="docutils literal notranslate"><span class="pre">set_metrics(5,</span> <span class="pre">...)</span></code> or deprecated CSV loading).
+Frame numbers are estimates on VFR video (#569), so frames should be looked up using
+these returned keys. Unlike <code class="docutils literal notranslate"><span class="pre">save_to_csv()</span></code>, which skips int keys, this includes them.</p>
+<p>Example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">stats_manager</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">orient</span><span class="o">=</span><span class="s2">"index"</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Stored frame keys mapped to shallow copies of their metrics, in ascending order.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>dict</em>[<em>int</em> | <a class="reference internal" href="common.html#scenedetect.common.FrameTimecode" title="scenedetect.common.FrameTimecode"><em>FrameTimecode</em></a>, <em>dict</em>[<em>str</em>, <em>Any</em>]]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="scenedetect.stats_manager.StatsManager.valid_header">
 <em class="property"><span class="pre">static</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">valid_header</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#scenedetect.stats_manager.StatsManager.valid_header" title="Permalink to this definition">¶</a></dt>
 <dd><p>Check that the given CSV row is a valid header for a statsfile.</p>
@@ -587,7 +614,7 @@ False otherwise.</p>
     <img class="logo psd-logo-dark" src="../_static/pyscenedetect_logo_small_darkmode.png" alt="PySceneDetect" width="462" height="217" />
   </a>
 </p>
-<p class="psd-sidebar-subtitle">0.7.3</p>
+<p class="psd-sidebar-subtitle">0.7.4</p>
 <search class="psd-searchbox">
   <form class="search" action="../search.html" method="get">
     <input type="search" name="q" aria-label="Search documentation" placeholder="Search docs..." autocapitalize="off" autocorrect="off" spellcheck="false" />
@@ -670,6 +697,7 @@ False otherwise.</p>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.register_metrics"><code class="docutils literal notranslate"><span class="pre">register_metrics()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.save_to_csv"><code class="docutils literal notranslate"><span class="pre">save_to_csv()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.set_metrics"><code class="docutils literal notranslate"><span class="pre">set_metrics()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.valid_header"><code class="docutils literal notranslate"><span class="pre">valid_header()</span></code></a></li>
 </ul>
 </li>

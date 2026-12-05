@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Platform &amp; Logging &#8212; PySceneDetect 0.7.3 documentation</title>
+    <title>Platform &amp; Logging &#8212; PySceneDetect 0.7.4 documentation</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/alabaster.css" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css" />
@@ -45,10 +45,6 @@
     }
   </script>
   <script type="module">
-    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("https://unpkg.com/@oddbird/popover-polyfill@0.6.1/dist/popover.min.js").catch(() => {});
-    }
-
     (() => {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) {
@@ -266,7 +262,7 @@
       <a href="../examples.html">Examples</a>
     </nav>
     <div class="psd-topbar-meta">
-      <div class="psd-version-switcher" data-release="0.7.3" data-page-rel="api/platform.html" data-latest-version="0.7.3">
+      <div class="psd-version-switcher" data-release="0.7.4" data-page-rel="api/platform.html" data-latest-version="0.7.4">
         <button
           type="button"
           class="psd-version-btn"
@@ -275,7 +271,7 @@
           aria-expanded="false"
         >
           <span class="psd-sr-only">Documentation version: </span>
-          <span class="psd-version-label">v0.7.3</span>
+          <span class="psd-version-label">v0.7.4</span>
           <svg class="psd-version-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="psd-version-menu" class="psd-version-menu" popover="auto">
@@ -286,7 +282,7 @@
                   href="https://www.scenedetect.com/docs/latest/api/platform.html"
                   data-version-slug="latest" aria-current="true"
                 >
-                  <span class="psd-version-item-label">v0.7.3 (latest)</span>
+                  <span class="psd-version-item-label">v0.7.4 (latest)</span>
                   <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 </a>
               </li>
@@ -300,6 +296,15 @@
                 </a>
               </li>
               <li class="psd-version-divider" role="presentation"></li>
+              <li>
+                <a
+                  href="https://www.scenedetect.com/docs/0.7.3/api/platform.html"
+                  data-version-slug="0.7.3"
+                >
+                  <span class="psd-version-item-label">v0.7.3</span>
+                  <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </a>
+              </li>
               <li>
                 <a
                   href="https://www.scenedetect.com/docs/0.7.2/api/platform.html"
@@ -380,7 +385,7 @@ functions to handle logging and invoking external commands.</p>
 <p>PySceneDetect writes log messages to the <code class="docutils literal notranslate"><span class="pre">pyscenedetect</span></code> logger, which has no default handlers. Call <a class="reference internal" href="#scenedetect.platform.init_logger" title="scenedetect.platform.init_logger"><code class="xref py py-func docutils literal notranslate"><span class="pre">scenedetect.init_logger</span></code></a> with <code class="docutils literal notranslate"><span class="pre">show_stdout=True</span></code> or a log file path to attach standard handlers, or configure <code class="docutils literal notranslate"><span class="pre">logging.getLogger(&quot;pyscenedetect&quot;)</span></code> directly.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>CLI: <a class="reference internal" href="../cli.html#cmdoption-scenedetect-v"><code class="xref std std-option docutils literal notranslate"><span class="pre">-v/--verbosity</span></code></a>, <a class="reference internal" href="../cli.html#cmdoption-scenedetect-l"><code class="xref std std-option docutils literal notranslate"><span class="pre">-l/--logfile</span></code></a>, <a class="reference internal" href="../cli.html#cmdoption-scenedetect-q"><code class="xref std std-option docutils literal notranslate"><span class="pre">-q/--quiet</span></code></a></p>
+<p><strong>Command Line:</strong> <a class="reference internal" href="../cli.html#cmdoption-scenedetect-v"><code class="xref std std-option docutils literal notranslate"><span class="pre">-v/--verbosity</span></code></a>, <a class="reference internal" href="../cli.html#cmdoption-scenedetect-l"><code class="xref std std-option docutils literal notranslate"><span class="pre">-l/--logfile</span></code></a>, <a class="reference internal" href="../cli.html#cmdoption-scenedetect-q"><code class="xref std std-option docutils literal notranslate"><span class="pre">-q/--quiet</span></code></a></p>
 </div>
 <dl class="py function">
 <dt class="sig sig-object py" id="scenedetect.platform.init_logger">
@@ -405,7 +410,7 @@ logging.WARNING, logging.ERROR, logging.CRITICAL].</p></li>
 <h2>System Information<a class="headerlink" href="#system-information" title="Permalink to this heading">¶</a></h2>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>CLI: <a class="reference internal" href="../cli.html#command-help"><span class="std std-ref">version</span></a></p>
+<p><strong>Command Line:</strong> <a class="reference internal" href="../cli.html#command-help"><span class="std std-ref">version</span></a></p>
 </div>
 <dl class="py function">
 <dt class="sig sig-object py" id="scenedetect.platform.get_system_version_info">
@@ -691,7 +696,7 @@ current system library (e.g. {‘jpg’: None}).</p>
     <img class="logo psd-logo-dark" src="../_static/pyscenedetect_logo_small_darkmode.png" alt="PySceneDetect" width="462" height="217" />
   </a>
 </p>
-<p class="psd-sidebar-subtitle">0.7.3</p>
+<p class="psd-sidebar-subtitle">0.7.4</p>
 <search class="psd-searchbox">
   <form class="search" action="../search.html" method="get">
     <input type="search" name="q" aria-label="Search documentation" placeholder="Search docs..." autocapitalize="off" autocorrect="off" spellcheck="false" />

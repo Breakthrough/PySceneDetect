@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Video Backends (CLI) &#8212; PySceneDetect 0.7.3 documentation</title>
+    <title>Video Backends (CLI) &#8212; PySceneDetect 0.7.4 documentation</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/alabaster.css" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css" />
@@ -45,10 +45,6 @@
     }
   </script>
   <script type="module">
-    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("https://unpkg.com/@oddbird/popover-polyfill@0.6.1/dist/popover.min.js").catch(() => {});
-    }
-
     (() => {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) {
@@ -266,7 +262,7 @@
       <a href="../examples.html">Examples</a>
     </nav>
     <div class="psd-topbar-meta">
-      <div class="psd-version-switcher" data-release="0.7.3" data-page-rel="cli/backends.html" data-latest-version="0.7.3">
+      <div class="psd-version-switcher" data-release="0.7.4" data-page-rel="cli/backends.html" data-latest-version="0.7.4">
         <button
           type="button"
           class="psd-version-btn"
@@ -275,7 +271,7 @@
           aria-expanded="false"
         >
           <span class="psd-sr-only">Documentation version: </span>
-          <span class="psd-version-label">v0.7.3</span>
+          <span class="psd-version-label">v0.7.4</span>
           <svg class="psd-version-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="psd-version-menu" class="psd-version-menu" popover="auto">
@@ -286,7 +282,7 @@
                   href="https://www.scenedetect.com/docs/latest/cli/backends.html"
                   data-version-slug="latest" aria-current="true"
                 >
-                  <span class="psd-version-item-label">v0.7.3 (latest)</span>
+                  <span class="psd-version-item-label">v0.7.4 (latest)</span>
                   <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 </a>
               </li>
@@ -300,6 +296,15 @@
                 </a>
               </li>
               <li class="psd-version-divider" role="presentation"></li>
+              <li>
+                <a
+                  href="https://www.scenedetect.com/docs/0.7.3/cli/backends.html"
+                  data-version-slug="0.7.3"
+                >
+                  <span class="psd-version-item-label">v0.7.3</span>
+                  <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </a>
+              </li>
               <li>
                 <a
                   href="https://www.scenedetect.com/docs/0.7.2/cli/backends.html"
@@ -378,7 +383,7 @@
 <span id="cli-backend-opencv"></span><h2>OpenCV<a class="headerlink" href="#opencv" title="Permalink to this heading">¶</a></h2>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>Python API: <a class="reference internal" href="../api/backends.html#scenedetect.backends.opencv.VideoStreamCv2" title="scenedetect.backends.opencv.VideoStreamCv2"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamCv2</span></code></a> | Config file: <a class="reference internal" href="config_file.html#config-backend-opencv"><span class="std std-ref">[backend-opencv]</span></a></p>
+<p><strong>Python API:</strong> <a class="reference internal" href="../api/backends.html#scenedetect.backends.opencv.VideoStreamCv2" title="scenedetect.backends.opencv.VideoStreamCv2"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamCv2</span></code></a> | <strong>Config File:</strong> <a class="reference internal" href="config_file.html#config-backend-opencv"><span class="std std-ref">[backend-opencv]</span></a></p>
 </div>
 <p><em>[Default]</em>
 The <a class="reference external" href="https://opencv.org/">OpenCV</a> backend (usually <a class="reference external" href="https://pypi.org/project/opencv-python/">opencv-python</a>) uses OpenCV’s <code class="docutils literal notranslate"><span class="pre">VideoCapture</span></code> to decode video. Select it with <code class="docutils literal notranslate"><span class="pre">-b</span> <span class="pre">opencv</span></code> on the command line, or set <code class="docutils literal notranslate"><span class="pre">backend</span> <span class="pre">=</span> <span class="pre">opencv</span></code> under <code class="docutils literal notranslate"><span class="pre">[global]</span></code> in your <a class="reference internal" href="config_file.html#scenedetect-cli-config-file"><span class="std std-ref">config file</span></a>.</p>
@@ -390,7 +395,7 @@ The <a class="reference external" href="https://opencv.org/">OpenCV</a> backend 
 <span id="cli-backend-pyav"></span><h2>PyAV<a class="headerlink" href="#pyav" title="Permalink to this heading">¶</a></h2>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>Python API: <a class="reference internal" href="../api/backends.html#scenedetect.backends.pyav.VideoStreamAv" title="scenedetect.backends.pyav.VideoStreamAv"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamAv</span></code></a> | Config file: <a class="reference internal" href="config_file.html#config-backend-pyav"><span class="std std-ref">[backend-pyav]</span></a></p>
+<p><strong>Python API:</strong> <a class="reference internal" href="../api/backends.html#scenedetect.backends.pyav.VideoStreamAv" title="scenedetect.backends.pyav.VideoStreamAv"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamAv</span></code></a> | <strong>Config File:</strong> <a class="reference internal" href="config_file.html#config-backend-pyav"><span class="std std-ref">[backend-pyav]</span></a></p>
 </div>
 <p>The <a class="reference external" href="https://github.com/PyAV-Org/PyAV">PyAV</a> backend (<a class="reference external" href="https://pypi.org/project/av/">av package</a>) handles multiple audio tracks and frame decode errors more reliably than OpenCV.</p>
 <p>Variable frame rate (VFR) video is fully supported. PyAV reads native PTS timestamps directly from the video container, giving the most accurate timecodes for VFR content.</p>
@@ -400,7 +405,7 @@ The <a class="reference external" href="https://opencv.org/">OpenCV</a> backend 
 <span id="cli-backend-moviepy"></span><h2>MoviePy<a class="headerlink" href="#moviepy" title="Permalink to this heading">¶</a></h2>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p>Python API: <a class="reference internal" href="../api/backends.html#scenedetect.backends.moviepy.VideoStreamMoviePy" title="scenedetect.backends.moviepy.VideoStreamMoviePy"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamMoviePy</span></code></a></p>
+<p><strong>Python API:</strong> <a class="reference internal" href="../api/backends.html#scenedetect.backends.moviepy.VideoStreamMoviePy" title="scenedetect.backends.moviepy.VideoStreamMoviePy"><code class="xref py py-class docutils literal notranslate"><span class="pre">VideoStreamMoviePy</span></code></a></p>
 </div>
 <p>MoviePy runs <code class="docutils literal notranslate"><span class="pre">ffmpeg</span></code> as a subprocess and supports many input types. Inputs that support seeking, such as image sequences or AviSynth scripts, work with most commands.</p>
 <div class="admonition warning">
@@ -439,7 +444,7 @@ The <a class="reference external" href="https://opencv.org/">OpenCV</a> backend 
     <img class="logo psd-logo-dark" src="../_static/pyscenedetect_logo_small_darkmode.png" alt="PySceneDetect" width="462" height="217" />
   </a>
 </p>
-<p class="psd-sidebar-subtitle">0.7.3</p>
+<p class="psd-sidebar-subtitle">0.7.4</p>
 <search class="psd-searchbox">
   <form class="search" action="../search.html" method="get">
     <input type="search" name="q" aria-label="Search documentation" placeholder="Search docs..." autocapitalize="off" autocorrect="off" spellcheck="false" />

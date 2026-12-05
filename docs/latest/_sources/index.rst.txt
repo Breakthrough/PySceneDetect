@@ -97,6 +97,7 @@ and Python functions or classes.
           - :func:`~scenedetect.output.write_scene_list_fcpx`
           - :func:`~scenedetect.output.write_scene_list_fcp7`
           - :func:`~scenedetect.output.write_scene_list_otio`
+          - :func:`~scenedetect.output.write_scene_list_ffmetadata`
 
       - :doc:`api/backends`
       - :doc:`api/common`

@@ -27,7 +27,7 @@ The ``scenedetect`` API integrates into Python applications and supports custom 
 
         * :func:`save_images <scenedetect.output.save_images>` saves still frames from each scene
 
-        * :func:`write_scene_list <scenedetect.output.write_scene_list>` writes scene lists as CSV, :func:`write_scene_list_html <scenedetect.output.write_scene_list_html>` writes HTML reports, and additional helpers export EDL, Final Cut Pro XML, and OpenTimelineIO
+        * :func:`write_scene_list <scenedetect.output.write_scene_list>` writes scene lists as CSV, :func:`write_scene_list_html <scenedetect.output.write_scene_list_html>` writes HTML reports, and additional helpers export EDL, Final Cut Pro XML, OpenTimelineIO, and FFmetadata chapters
 
     * :doc:`api/backends`: modular video input backends:
 
@@ -88,7 +88,7 @@ This example uses :class:`ContentDetector <scenedetect.detectors.content_detecto
     scene_list = detect("my_video.mp4", ContentDetector())
     split_video_ffmpeg("my_video.mp4", scene_list)
 
-See :doc:`examples` for more tasks shown as both CLI commands and Python code. For advanced workflows, start with the :ref:`SceneManager <scenedetect-scene_manager>`. Logging is covered under :ref:`Platform & Logging <scenedetect-platform>`.
+See :doc:`examples` for more tasks shown as both CLI commands and Python code. For advanced workflows, start with :ref:`SceneManager <scenedetect-scene_manager>`. Logging is covered under :ref:`Platform & Logging <scenedetect-platform>`.
 
 .. _scenedetect-functions:
 

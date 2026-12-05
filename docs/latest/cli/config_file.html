@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Configuration File &#8212; PySceneDetect 0.7.3 documentation</title>
+    <title>Configuration File &#8212; PySceneDetect 0.7.4 documentation</title>
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
     <link rel="stylesheet" type="text/css" href="../_static/alabaster.css" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css" />
@@ -45,10 +45,6 @@
     }
   </script>
   <script type="module">
-    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
-      import("https://unpkg.com/@oddbird/popover-polyfill@0.6.1/dist/popover.min.js").catch(() => {});
-    }
-
     (() => {
       const meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) {
@@ -266,7 +262,7 @@
       <a href="../examples.html">Examples</a>
     </nav>
     <div class="psd-topbar-meta">
-      <div class="psd-version-switcher" data-release="0.7.3" data-page-rel="cli/config_file.html" data-latest-version="0.7.3">
+      <div class="psd-version-switcher" data-release="0.7.4" data-page-rel="cli/config_file.html" data-latest-version="0.7.4">
         <button
           type="button"
           class="psd-version-btn"
@@ -275,7 +271,7 @@
           aria-expanded="false"
         >
           <span class="psd-sr-only">Documentation version: </span>
-          <span class="psd-version-label">v0.7.3</span>
+          <span class="psd-version-label">v0.7.4</span>
           <svg class="psd-version-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="psd-version-menu" class="psd-version-menu" popover="auto">
@@ -286,7 +282,7 @@
                   href="https://www.scenedetect.com/docs/latest/cli/config_file.html"
                   data-version-slug="latest" aria-current="true"
                 >
-                  <span class="psd-version-item-label">v0.7.3 (latest)</span>
+                  <span class="psd-version-item-label">v0.7.4 (latest)</span>
                   <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 </a>
               </li>
@@ -300,6 +296,15 @@
                 </a>
               </li>
               <li class="psd-version-divider" role="presentation"></li>
+              <li>
+                <a
+                  href="https://www.scenedetect.com/docs/0.7.3/cli/config_file.html"
+                  data-version-slug="0.7.3"
+                >
+                  <span class="psd-version-item-label">v0.7.3</span>
+                  <svg class="psd-version-check" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </a>
+              </li>
               <li>
                 <a
                   href="https://www.scenedetect.com/docs/0.7.2/cli/config_file.html"
@@ -399,7 +404,7 @@
 </li>
 </ul>
 </div></blockquote>
-<p>Run <code class="docutils literal notranslate"><span class="pre">scenedetect</span> <span class="pre">--help</span></code> to see the exact path on your system. Command-line options override values in the config file. Most CLI options can be set in a config file, and some options are config-file only. The <a class="reference internal" href="#config-file-sections"><span class="std std-ref">Sections</span></a> reference below lists every key, its default value, and its matching CLI option. Lines starting with <code class="docutils literal notranslate"><span class="pre">#</span></code> are comments and are ignored.</p>
+<p>Run <code class="docutils literal notranslate"><span class="pre">scenedetect</span> <span class="pre">--help</span></code> to see the exact path on your system. Command-line options override values in the config file. Most CLI options can be set in a config file, and some options are config-file only. The <a class="reference internal" href="#config-file-sections"><span class="std std-ref">Sections</span></a> reference below lists every key, its default value, and its matching CLI option. Lines starting with <code class="docutils literal notranslate"><span class="pre">#</span></code> are comments and are ignored. The file must be saved as UTF-8.</p>
 <p>The syntax of a config file is:</p>
 <div class="highlight-ini notranslate"><div class="highlight"><pre><span></span><span class="k">[command]</span>
 <span class="na">option_a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">value</span>
@@ -434,7 +439,7 @@
 <p>Every section of the config file, its keys and defaults, and the matching part of the <code class="docutils literal notranslate"><span class="pre">scenedetect.cfg</span></code> template. You can <a class="reference external" href="https://github.com/Breakthrough/PySceneDetect/blob/latest/scenedetect.cfg">download the complete template from GitHub</a> and use it directly (every key is commented out). Values shown in the template are defaults, or examples where the default is unset.</p>
 <section id="global">
 <span id="config-global"></span><h3>[global]<a class="headerlink" href="#global" title="Permalink to this heading">¶</a></h3>
-<p>Options of the <a class="reference internal" href="../cli.html"><span class="doc">scenedetect</span></a> command; detectors and commands inherit <code class="docutils literal notranslate"><span class="pre">min-scene-len</span></code> and <code class="docutils literal notranslate"><span class="pre">output</span></code> from here.</p>
+<p>Options of the <a class="reference internal" href="../cli.html#command-scenedetect"><span class="std std-ref">scenedetect</span></a> command; detectors and commands inherit <code class="docutils literal notranslate"><span class="pre">min-scene-len</span></code> and <code class="docutils literal notranslate"><span class="pre">output</span></code> from here.</p>
 <table class="config-keys docutils align-default">
 <colgroup>
 <col style="width: 28.0%" />
@@ -956,6 +961,48 @@
 <div class="highlight-ini notranslate"><div class="highlight"><pre><span></span><span class="k">[load-scenes]</span>
 <span class="c1"># Name of column used to mark scene cut points.</span>
 <span class="c1">#start-col-name = Start Frame</span>
+</pre></div>
+</div>
+</section>
+<section id="save-chapters">
+<span id="config-save-chapters"></span><h3>[save-chapters]<a class="headerlink" href="#save-chapters" title="Permalink to this heading">¶</a></h3>
+<p>Options of <a class="reference internal" href="../cli.html#command-save-chapters"><span class="std std-ref">save-chapters</span></a> (Python API: <a class="reference internal" href="../api/output.html#scenedetect.output.write_scene_list_ffmetadata" title="scenedetect.output.write_scene_list_ffmetadata"><code class="xref py py-func docutils literal notranslate"><span class="pre">write_scene_list_ffmetadata()</span></code></a>).</p>
+<table class="config-keys docutils align-default">
+<colgroup>
+<col style="width: 28.0%" />
+<col style="width: 32.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>CLI option</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">filename</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">$VIDEO_NAME-Chapters.txt</span></code></p></td>
+<td><p><a class="reference internal" href="../cli.html#cmdoption-scenedetect-save-chapters-f"><code class="xref std std-option docutils literal notranslate"><span class="pre">-f/--filename</span></code></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">output</span></code></p></td>
+<td><p><em>none</em></p></td>
+<td><p><a class="reference internal" href="../cli.html#cmdoption-scenedetect-save-chapters-o"><code class="xref std std-option docutils literal notranslate"><span class="pre">-o/--output</span></code></a></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Scene</span> <span class="pre">$SCENE_NUMBER</span></code></p></td>
+<td><p><a class="reference internal" href="../cli.html#cmdoption-scenedetect-save-chapters-t"><code class="xref std std-option docutils literal notranslate"><span class="pre">-t/--title</span></code></a></p></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight-ini notranslate"><div class="highlight"><pre><span></span><span class="k">[save-chapters]</span>
+<span class="c1"># Filename format of chapters file. Can use $VIDEO_NAME macro.</span>
+<span class="c1">#filename = $VIDEO_NAME-Chapters.txt</span>
+
+<span class="c1"># Folder to output chapters file to. Overrides [global] output option.</span>
+<span class="c1">#output = /usr/tmp/chapters</span>
+
+<span class="c1"># Title format to use for each chapter. Can use $VIDEO_NAME and $SCENE_NUMBER macros.</span>
+<span class="c1">#title = Scene $SCENE_NUMBER</span>
 </pre></div>
 </div>
 </section>
@@ -1564,7 +1611,7 @@
     <img class="logo psd-logo-dark" src="../_static/pyscenedetect_logo_small_darkmode.png" alt="PySceneDetect" width="462" height="217" />
   </a>
 </p>
-<p class="psd-sidebar-subtitle">0.7.3</p>
+<p class="psd-sidebar-subtitle">0.7.4</p>
 <search class="psd-searchbox">
   <form class="search" action="../search.html" method="get">
     <input type="search" name="q" aria-label="Search documentation" placeholder="Search docs..." autocapitalize="off" autocorrect="off" spellcheck="false" />
@@ -1590,6 +1637,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#detect-threshold">[detect-threshold]</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#list-scenes">[list-scenes]</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#load-scenes">[load-scenes]</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#save-chapters">[save-chapters]</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#save-edl">[save-edl]</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#save-fcp">[save-fcp]</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#save-html">[save-html]</a></li>
