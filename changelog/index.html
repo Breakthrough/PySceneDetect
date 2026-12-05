@@ -235,10 +235,60 @@
       <article class="prose">
         <h1 id="changelog">Changelog</h1>
 <h2 id="pyscenedetect-07">PySceneDetect 0.7</h2>
+<h3 id="pyscenedetect-074-december-5-2026">PySceneDetect 0.7.4 (December 5, 2026)</h3>
+<p>PySceneDetect 0.7.4 adds chapter export via <code>save-chapters</code>, piped video input via <code>--stdin</code>, <code>StatsManager.to_dict()</code>, and PEP 561 <code>py.typed</code> typing support. It also fixes CLI validation and exit codes, config file encoding, the <code>detect-threshold</code> fade bias, extra spaces in <code>split-video</code> arguments, <code>save-images</code> frame margin and variable-resolution aspect ratio handling, <code>FrameTimecode.get_timecode()</code> truncation and negative time formatting, image sequence input with the default OpenCV backend, and inputs without a video stream. Windows distributions now use Python 3.14 and ship updated dependencies.</p>
+<p>Thanks to @Davidvisualstudio007, @EnesSoydan, @rishi02102017, @goranai, @hskl18, @farisbasha, @aswanth-07, @M-Colley, @Alpenj, @leninworld, @Rohit-Singh-01 and @flavio-cesar for their contributions to this release.</p>
+<h4 id="cli-changes">CLI Changes</h4>
+<ul>
+<li>[feature] Add <code>save-chapters</code> command to save scenes as chapters in FFmetadata format, which can be added to a video with ffmpeg without re-encoding. Also available as <code>write_scene_list_ffmetadata()</code> in the <code>scenedetect.output</code> module <a href="https://github.com/Breakthrough/PySceneDetect/issues/323">#323</a></li>
+<li>[feature] Add <code>--stdin</code> to read the input video from a pipe, e.g. <code>ffmpeg -i input.mp4 -c copy -f matroska - | scenedetect --stdin detect-content list-scenes</code>. Requires the PyAV backend. <code>save-html</code> omits images, and commands that need to seek or refer to a source file (<code>split-video</code>, <code>save-images</code>, <code>save-fcp</code>, <code>save-otio</code>, <code>load-scenes</code>, <code>time -s</code>) are not supported <a href="https://github.com/Breakthrough/PySceneDetect/issues/189">#189</a> <a href="https://github.com/Breakthrough/PySceneDetect/issues/434">#434</a></li>
+<li>[bugfix] The CLI now exits with 1 when no frames could be read from the input video, or seeking to the <code>time -s</code>/<code>--start</code> time fails, instead of 0</li>
+<li>[bugfix] <code>--kernel-size</code>/<code>-k</code> values the detectors cannot use (even numbers, 1, 0 and negatives other than -1) now give a usage error instead of a traceback, and <code>-k -1</code> now means auto, like the config file. A config file with <code>kernel-size = 1</code> is now an error <a href="https://github.com/Breakthrough/PySceneDetect/issues/604">#604</a></li>
+<li>[bugfix] <code>save-images</code> no longer takes the last image of a scene from the first frame of the next scene. <code>--frame-margin</code> is counted from the last frame of the scene again, as in v0.6 (<code>-m 0</code> now selects the last frame itself)</li>
+<li>[bugfix] Out of range values for <code>detect-adaptive --frame-window</code> (below 1) and <code>save-images</code> <code>--num-images</code> (below 1), <code>--scale</code>, <code>--height</code> and <code>--width</code> (negative) now give a usage error instead of a traceback, and the same values are rejected in a config file <a href="https://github.com/Breakthrough/PySceneDetect/issues/609">#609</a></li>
+<li>[bugfix] <code>detect-content</code> / <code>detect-adaptive</code> <code>--weights</code> set to all zeros, or with a negative or non-finite weight (also in a config file), now give an error instead of NaN frame scores and no detected scenes, and <code>ContentDetector</code> / <code>AdaptiveDetector</code> raise a <code>ValueError</code> for them <a href="https://github.com/Breakthrough/PySceneDetect/issues/612">#612</a></li>
+<li>[bugfix] Allow image sequences as inputs when the default backend is already OpenCV <a href="https://github.com/Breakthrough/PySceneDetect/issues/620">#620</a></li>
+<li>[bugfix] The <code>detect-threshold</code> fade bias parameter is now correctly parsed as a percentage value (-100 to 100) in both the CLI and config file <a href="https://github.com/Breakthrough/PySceneDetect/issues/625">#625</a></li>
+<li>[bugfix] Extra spaces in <code>split-video -a</code>/<code>--args</code> and <code>split_video_ffmpeg(arg_override=...)</code> no longer make ffmpeg fail <a href="https://github.com/Breakthrough/PySceneDetect/issues/634">#634</a><ul>
+<li>A doubled space can no longer be used to pass an empty value to ffmpeg</li>
+<li>An all-space <code>-a</code> is now the same as <code>-a ""</code>: config file <code>args</code> apply, then the built-in defaults</li>
+<li>An empty or all-space <code>arg_override</code> now runs ffmpeg with no extra encoding or <code>-map</code> arguments, instead of failing</li>
+</ul>
+</li>
+<li>[bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark <a href="https://github.com/Breakthrough/PySceneDetect/pull/633">#633</a><ul>
+<li>Previously, Windows defaulted to using the system code page on Python &lt;= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale</li>
+<li>Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.</li>
+</ul>
+</li>
+</ul>
+<h4 id="api-changes">API Changes</h4>
+<ul>
+<li>[feature] Add <code>StatsManager.to_dict()</code> to get all frame metrics as a dict, e.g. for <code>pandas.DataFrame.from_dict(stats_manager.to_dict(), orient="index")</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/507">#507</a></li>
+<li>[bugfix] Single-threaded <code>save_images()</code> preserves each frame's aspect ratio when the video changes resolution and only a width or height is specified <a href="https://github.com/Breakthrough/PySceneDetect/pull/615">#615</a></li>
+<li>[bugfix] <code>FrameTimecode.get_timecode()</code> with <code>use_rounding=False</code> now truncates instead of sometimes rounding up the last digit. Previously 0.4996 seconds with <code>precision=2</code> gave <code>00:00:00.50</code>, and 1.99997 seconds gave <code>00:00:01.000</code> instead of <code>00:00:01.999</code>. <a href="https://github.com/Breakthrough/PySceneDetect/issues/611">#611</a></li>
+<li>[bugfix] <code>FrameTimecode.get_timecode()</code> now shows a negative time (e.g. from a negative PTS) as zero. Previously a large negative time gave output such as <code>-1:-6:00.000</code>. A negative <code>precision</code> now raises a <code>ValueError</code></li>
+<li>[bugfix] <code>scenedetect.detect()</code> now closes the video when it returns or raises an exception. Previously the file stayed open, so on Windows it could not be deleted or moved right after the call <a href="https://github.com/Breakthrough/PySceneDetect/pull/616">#616</a></li>
+<li>[bugfix] A crop region that ends on the last row/column of the frame no longer emits an erroneous "crop ends outside of video boundary" warning. The frame size used to select auto downscale was also one pixel too large <a href="https://github.com/Breakthrough/PySceneDetect/issues/623">#623</a></li>
+<li>[bugfix] <code>open_video()</code> now raises <code>VideoOpenFailure</code> for an input without a video stream (e.g. an audio-only file). Previously the PyAV backend raised an <code>IndexError</code>, and the OpenCV backend on Windows (MSMF) opened the input with a 0x0 frame size, then failed with an <code>AssertionError</code> or stopped responding <a href="https://github.com/Breakthrough/PySceneDetect/issues/630">#630</a></li>
+</ul>
+<h4 id="packaging">Packaging</h4>
+<ul>
+<li>[general] The root <code>pyproject.toml</code> is now <code>scenedetect</code> again (it had a development-only <code>scenedetect-core</code> name since 0.7.1). <code>pip install -e .</code> now installs the same distribution as PyPI. The <code>[opencv]</code> and <code>[opencv-headless]</code> extras of the development config were removed because <code>opencv-python</code> is now a declared dependency <a href="https://github.com/Breakthrough/PySceneDetect/issues/558">#558</a></li>
+<li>[feature] Ship a PEP 561 <code>py.typed</code> marker in both <code>scenedetect</code> and <code>scenedetect-headless</code> distributions, add the <code>Typing :: Typed</code> classifier, and explicitly re-export <code>SceneManager</code> in <code>scenedetect/__init__.py</code> for strict type checkers <a href="https://github.com/Breakthrough/PySceneDetect/pull/617">#617</a></li>
+<li>[general] Updates to Windows distributions:<ul>
+<li>Python 3.13 -&gt; Python 3.14</li>
+<li>ffmpeg 9.0.2 -&gt; 9.1</li>
+<li>imageio-ffmpeg 0.8.1 -&gt; 0.8.2</li>
+<li>numpy 2.5.4 -&gt; 2.5.5</li>
+<li>opencv-python-headless 5.0.0.93 -&gt; 5.1.0.95</li>
+<li>platformdirs 4.14.5 -&gt; 4.14.9</li>
+</ul>
+</li>
+</ul>
 <h3 id="pyscenedetect-073-november-8-2026">PySceneDetect 0.7.3 (November 8, 2026)</h3>
 <p>PySceneDetect 0.7.3 adds scene-length based image export to <code>save-images</code>, a <code>close()</code> method and context manager support for <code>VideoStream</code>, and fixes several timing bugs: PyAV frame timing for videos without presentation timestamps, <code>save-edl</code> timecode drift at NTSC frame rates, OTIO source durations, and the last scene of variable framerate videos. Windows distributions ship updated dependencies.</p>
 <p>Thanks to @nikhiljangid120, @sungbin1015, @qwist1233-cpu, @vishal-tambi, @Rober1208, @ChandraChaan and @MuhammadBilalKhan267 for their contributions to this release.</p>
-<h4 id="cli-changes">CLI Changes</h4>
+<h4 id="cli-changes_1">CLI Changes</h4>
 <ul>
 <li>[feature] Add <code>-i</code>/<code>--interval</code> to <code>save-images</code> to save images based on the length of each scene: one image per <code>DURATION</code>, with <code>--min-images</code>/<code>--max-images</code> to limit the number of images per scene, e.g. <code>save-images -i 2s --max-images 10</code> (<code>interval</code>/<code>min-images</code>/<code>max-images</code> in the config file, and <code>interval</code>/<code>min_images</code>/<code>max_images</code> in <code>save_images()</code>) <a href="https://github.com/Breakthrough/PySceneDetect/issues/280">#280</a></li>
 <li>[cli] <code>--help</code> now prints <code>[default: ...]</code> and <code>[setting: ...]</code> values as they are written in a config file (<code>merge</code>, <code>fcpx</code>, <code>yes</code>/<code>no</code> instead of <code>Mode.MERGE</code>, <code>FcpFormat.FCPX</code>, <code>True</code>/<code>on</code>), the <code>[backend-pyav]</code> <code>threading-mode</code> config value is now validated, and the <code>scenedetect.cfg</code> template matches the real config keys and defaults (<code>verbosity</code>, <code>downscale</code>, <code>default-detector</code>, <code>fade-bias</code>, <code>start-timecode</code>, OTIO <code>name</code>, and removed stale <code>filter-mode</code>/<code>luma-only</code> entries) <a href="https://github.com/Breakthrough/PySceneDetect/issues/589">#589</a></li>
@@ -250,7 +300,7 @@
 <li>[bugfix] Allow <code>-d</code>/<code>--downscale</code> on the CLI and <code>downscale</code> in the config file to be set to <code>0</code> for automatic downscaling</li>
 <li>[bugfix] <code>save-edl</code> timecodes now count frames at the nominal rate (24, 30, or 60 per timecode second for 23.976, 29.97, or 59.94 fps) as required for non-drop-frame timecode, instead of being derived from wall-clock seconds. Previously the EDL drifted by roughly 3.6 seconds per hour at these rates. <code>--start-timecode</code> is parsed the same way, so <code>-s 01:00:00:00</code> now starts the first event at <code>01:00:00:00</code>. Non-standard rates (e.g. the average rate of a VFR video) are unchanged. Thanks to @Cassian433 for the detailed report <a href="https://github.com/Breakthrough/PySceneDetect/issues/593">#593</a></li>
 </ul>
-<h4 id="api-changes">API Changes</h4>
+<h4 id="api-changes_1">API Changes</h4>
 <ul>
 <li>[feature] <code>VideoStream</code> has a new <code>close()</code> method to release the file handles and decoders a video holds, and can be used as a context manager (<code>with open_video(path) as video:</code>) to close it automatically. Calling <code>close()</code> more than once has no effect. Once an OpenCV, PyAV, MoviePy or concatenated stream is closed, <code>read()</code>, <code>seek()</code> and <code>reset()</code> raise <code>ValueError</code>, while properties describing the video (<code>path</code>, <code>name</code>, <code>frame_rate</code>, <code>duration</code>, <code>frame_size</code>, <code>aspect_ratio</code>) remain available. The default implementation does nothing, so existing <code>VideoStream</code> subclasses are unaffected, and <code>VideoCaptureAdapter</code> leaves the caller's <code>VideoCapture</code> open <a href="https://github.com/Breakthrough/PySceneDetect/issues/568">#568</a></li>
 <li>[api] <code>VideoStream.seek()</code> now documents that the stream position is undefined after a <code>SeekError</code> is raised, and <code>reset()</code> must be called before reading further</li>
@@ -266,7 +316,7 @@
 </ul>
 </li>
 </ul>
-<h4 id="packaging">Packaging</h4>
+<h4 id="packaging_1">Packaging</h4>
 <ul>
 <li>[general] Updates to Windows distributions:<ul>
 <li>av 19.0.1 -&gt; 19.0.2</li>
@@ -279,7 +329,7 @@
 </ul>
 <h3 id="pyscenedetect-072-october-11-2026">PySceneDetect 0.7.2 (October 11, 2026)</h3>
 <p>PySceneDetect 0.7.2 ships improved defaults for the histogram and perceptual hash detectors, adds PyAV 19 support, and fixes several timing and output bugs. <strong>Default output of <code>detect-hist</code> and <code>detect-hash</code> will change in this release due to improved default values</strong>.</p>
-<h4 id="cli-changes_1">CLI Changes</h4>
+<h4 id="cli-changes_2">CLI Changes</h4>
 <ul>
 <li>[improvement] <code>HistogramDetector</code> (<code>detect-hist</code>) default <code>threshold</code> changed from 0.05 to 0.20 and default <code>bins</code> from 256 to 128, calibrated from the <a href="/benchmarks/">benchmarks</a>. Output for this detector will change if you are not setting both parameters explicitly. <a href="https://github.com/Breakthrough/PySceneDetect/issues/559">#559</a></li>
 <li>Use <code>detect-hist -t 0.05 -b 256</code> or <code>HistogramDetector(threshold=0.05, bins=256)</code> to restore the previous behavior.</li>
@@ -292,7 +342,7 @@
 <li>[bugfix] Progress bar now reaches 100% when processing variable framerate (VFR) videos, with both the OpenCV and PyAV backends <a href="https://github.com/Breakthrough/PySceneDetect/issues/561">#561</a></li>
 <li>[bugfix] Fix <code>AdaptiveDetector</code> / <code>detect-adaptive</code> emitting scenes shorter than <code>min_scene_len</code> when <code>window_width</code> is large, by applying the minimum-length check to the emitted (target) frame instead of the current frame <a href="https://github.com/Breakthrough/PySceneDetect/issues/408">#408</a></li>
 </ul>
-<h4 id="api-changes_1">API Changes</h4>
+<h4 id="api-changes_2">API Changes</h4>
 <ul>
 <li>[api] Legacy <code>framerate</code> argument aliases in <code>FrameTimecode</code>, <code>open_video()</code>, and the video backends now emit a <code>DeprecationWarning</code>; use <code>frame_rate</code> instead. When both forms are provided, <code>frame_rate</code> takes precedence <a href="https://github.com/Breakthrough/PySceneDetect/issues/548">#548</a></li>
 <li>[api] <code>write_scene_list()</code> now also accepts a path (<code>str</code> or <code>pathlib.Path</code>) as the first argument in addition to an open file handle; paths are opened and closed automatically <a href="https://github.com/Breakthrough/PySceneDetect/issues/523">#523</a></li>
@@ -304,19 +354,19 @@
 <li>[bugfix] Fix <code>pyav</code> backend not releasing the file handle it opened when the stream is garbage collected, which emitted a <code>ResourceWarning</code> under <code>python -X dev</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/568">#568</a></li>
 <li>[bugfix] Work around an intermittent segfault on exit with the OpenCV backend on Windows when opening PNG image sequences with <code>opencv-python</code> 4.14 or 5.0 (upstream: <a href="https://github.com/opencv/opencv/issues/30017">opencv/opencv#30017</a>) <a href="https://github.com/Breakthrough/PySceneDetect/issues/575">#575</a></li>
 </ul>
-<h4 id="packaging_1">Packaging</h4>
+<h4 id="packaging_2">Packaging</h4>
 <ul>
 <li>[general] The Windows distribution now bundles PyAV 19 and FFmpeg 9.0</li>
 <li>[general] The <code>scenedetect-core</code> package introduced in 0.7.1 has been discontinued, and its only release (0.7.1) yanked from PyPI. Existing <code>scenedetect-core</code> installs keep working but will not receive updates. Install either <code>scenedetect</code> or <code>scenedetect-headless</code>. <a href="https://github.com/Breakthrough/PySceneDetect/issues/558">#558</a></li>
 </ul>
 <h3 id="pyscenedetect-071-july-21-2026">PySceneDetect 0.7.1 (July 21, 2026)</h3>
 <p>PySceneDetect 0.7.1 adds support for concatenating multiple videos, along with several stability and robustness fixes for the PyAV and OpenCV backends.</p>
-<h4 id="cli-changes_2">CLI Changes</h4>
+<h4 id="cli-changes_3">CLI Changes</h4>
 <ul>
 <li>[bugfix] A start time past the end of the video now fails the same way on every backend, instead of blaming multiple audio tracks (OpenCV), reporting a zero-length scene (PyAV), or hanging on an invalid seek (OpenCV 5) <a href="https://github.com/Breakthrough/PySceneDetect/issues/380">#380</a></li>
 <li>[feature] <code>split-video</code> has a new <code>--expand</code> flag: when scenes are detected within a time window (<code>-s</code>/<code>-e</code>), the first output clip is extended back to the start of the video and the last clip is extended forward to the end, so no footage outside the analysis window is dropped <a href="https://github.com/Breakthrough/PySceneDetect/issues/115">#115</a></li>
 </ul>
-<h4 id="api-changes_2">API Changes</h4>
+<h4 id="api-changes_3">API Changes</h4>
 <ul>
 <li>[feature] <code>scenedetect.detect()</code> now accepts a <code>backend</code> keyword argument (<code>"opencv"</code>, <code>"pyav"</code>, or <code>"moviepy"</code>) similar to <code>open_video</code>. Defaults to <code>"opencv"</code>, matching prior behavior.</li>
 <li>[feature] Add <code>expand_scenes_to_bounds()</code> helper in <code>scenedetect.scene_manager</code> to extend a scene list so the first scene starts at a given lower bound and the last scene ends at a given upper bound</li>
@@ -327,7 +377,7 @@
 <li>[bugfix] Comparisons between two <code>FrameTimecode</code> objects that both carry exact presentation times (e.g. positions from VFR videos) and share the same frame rate are now performed exactly using <code>pts</code> and <code>time_base</code> instead of rounded frame numbers. Previously, distinct frames in VFR sections could compare equal or fail strict ordering when their times rounded to the same approximate frame number. Comparisons involving frame- or seconds-based timecodes, plain values (<code>int</code>/<code>float</code>/<code>str</code>), or differing frame rates are unchanged</li>
 <li>[bugfix] Fix image sequence inputs when using OpenCV 5.0</li>
 </ul>
-<h4 id="packaging_2">Packaging</h4>
+<h4 id="packaging_3">Packaging</h4>
 <ul>
 <li>[general] <code>scenedetect</code> and <code>scenedetect-headless</code> are unchanged: they continue to ship the full program (library + CLI) with <code>opencv-python</code> / <code>opencv-python-headless</code> respectively. Both packages provide the same <code>scenedetect</code> module (install or depend only one)</li>
 <li>
@@ -350,7 +400,7 @@
 <h3 id="07-may-3-2026">0.7 (May 3, 2026)</h3>
 <p>PySceneDetect 0.7 is a <strong>major breaking release</strong> which overhauls how timestamps are handled. This allows PySceneDetect to properly process variable framerate (VFR) videos. A significant amount of technical debt has been addressed, including removal of deprecated or overly complicated APIs.</p>
 <p>Care was taken to minimize changes for most common API uses, however more advanced use cases may run into breaking changes. Please review <a href="/docs/0.7/api/migration_guide.html">the Migration Guide</a> when updating from v0.6. Minimum supported Python version is now <strong>Python 3.10</strong>.</p>
-<h4 id="cli-changes_3">CLI Changes</h4>
+<h4 id="cli-changes_4">CLI Changes</h4>
 <ul>
 <li>[feature] VFR videos are handled correctly by the OpenCV and PyAV backends, and should work correctly with default parameters</li>
 <li>[feature] All CLI options which used to accept frame numbers only now accept seconds (e.g. <code>0.6s</code>) and timecodes (e.g. <code>00:00:00.600</code>) <a href="https://github.com/Breakthrough/PySceneDetect/issues/531">#531</a></li>
@@ -366,7 +416,7 @@
 <li>[breaking] Rename <code>-f/--framerate</code> to <code>-f/--frame-rate</code> as part of VFR overhaul (legacy <code>--framerate</code> form is preserved as a hidden alias but will be removed in v0.8)</li>
 <li>[general] Support <code>SCENEDETECT_DEBUG</code> environment variable to control how exceptions and debugging are handled. Unhandled exceptions and <code>Ctrl+C</code> now produce a logger-formatted error message and exit cleanly with code 1 instead of dumping a raw Python traceback. Set <code>SCENEDETECT_DEBUG=1</code> to ensure all exceptions are re-raised instead of being logged. In both cases, the program will exit with a non-zero exit code.</li>
 </ul>
-<h4 id="api-changes_3">API Changes</h4>
+<h4 id="api-changes_4">API Changes</h4>
 <p><strong>VFR &amp; Timestamp Overhaul:</strong></p>
 <ul>
 <li>Add <code>write_scene_list_edl</code>, <code>write_scene_list_fcpx</code>, <code>write_scene_list_fcp7</code>, and <code>write_scene_list_otio</code> to the <code>scenedetect.output</code> module so <code>save-edl</code>, <code>save-fcp</code>, and <code>save-otio</code> can be invoked directly from Python (previously CLI-only)</li>
@@ -1071,41 +1121,6 @@
 <h2 id="development">Development</h2>
 <h3 id="pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</h3>
 <p>Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.</p>
-<h3 id="pyscenedetect-074-tbd">PySceneDetect 0.7.4 (TBD)</h3>
-<ul>
-<li>[general] The root <code>pyproject.toml</code> is now <code>scenedetect</code> again (it had a development-only <code>scenedetect-core</code> name since 0.7.1). <code>pip install -e .</code> now installs the same distribution as PyPI. The <code>[opencv]</code> and <code>[opencv-headless]</code> extras of the development config were removed because <code>opencv-python</code> is now a declared dependency <a href="https://github.com/Breakthrough/PySceneDetect/issues/558">#558</a></li>
-<li>[feature] Add <code>save-chapters</code> command to save scenes as chapters in FFmetadata format, which can be added to a video with ffmpeg without re-encoding. Also available as <code>write_scene_list_ffmetadata()</code> in the <code>scenedetect.output</code> module <a href="https://github.com/Breakthrough/PySceneDetect/issues/323">#323</a></li>
-<li>[feature] Add <code>--stdin</code> to read the input video from a pipe, e.g. <code>ffmpeg -i input.mp4 -c copy -f matroska - | scenedetect --stdin detect-content list-scenes</code>. Requires the PyAV backend. <code>save-html</code> omits images, and commands that need to seek or refer to a source file (<code>split-video</code>, <code>save-images</code>, <code>save-fcp</code>, <code>save-otio</code>, <code>load-scenes</code>, <code>time -s</code>) are not supported <a href="https://github.com/Breakthrough/PySceneDetect/issues/189">#189</a> <a href="https://github.com/Breakthrough/PySceneDetect/issues/434">#434</a></li>
-<li>[feature] Add <code>StatsManager.to_dict()</code> to get all frame metrics as a dict, e.g. for <code>pandas.DataFrame.from_dict(stats_manager.to_dict(), orient="index")</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/507">#507</a></li>
-<li>[bugfix] The CLI now exits with 1 when no frames could be read from the input video, or seeking to the <code>time -s</code>/<code>--start</code> time fails, instead of 0</li>
-<li>[bugfix] <code>--kernel-size</code>/<code>-k</code> values the detectors cannot use (even numbers, 1, 0 and negatives other than -1) now give a usage error instead of a traceback, and <code>-k -1</code> now means auto, like the config file. A config file with <code>kernel-size = 1</code> is now an error <a href="https://github.com/Breakthrough/PySceneDetect/issues/604">#604</a></li>
-<li>[bugfix] <code>save-images</code> no longer takes the last image of a scene from the first frame of the next scene. <code>--frame-margin</code> is counted from the last frame of the scene again, as in v0.6 (<code>-m 0</code> now selects the last frame itself)</li>
-<li>[bugfix] Single-threaded <code>save_images()</code> preserves each frame's aspect ratio when the video changes resolution and only a width or height is specified <a href="https://github.com/Breakthrough/PySceneDetect/pull/615">#615</a></li>
-<li>[bugfix] Out of range values for <code>detect-adaptive --frame-window</code> (below 1) and <code>save-images</code> <code>--num-images</code> (below 1), <code>--scale</code>, <code>--height</code> and <code>--width</code> (negative) now give a usage error instead of a traceback, and the same values are rejected in a config file <a href="https://github.com/Breakthrough/PySceneDetect/issues/609">#609</a></li>
-<li>[bugfix] <code>detect-content</code> / <code>detect-adaptive</code> <code>--weights</code> set to all zeros, or with a negative or non-finite weight (also in a config file), now give an error instead of NaN frame scores and no detected scenes, and <code>ContentDetector</code> / <code>AdaptiveDetector</code> raise a <code>ValueError</code> for them <a href="https://github.com/Breakthrough/PySceneDetect/issues/612">#612</a></li>
-<li>[bugfix] <code>FrameTimecode.get_timecode()</code> with <code>use_rounding=False</code> now truncates instead of sometimes rounding up the last digit. Previously 0.4996 seconds with <code>precision=2</code> gave <code>00:00:00.50</code>, and 1.99997 seconds gave <code>00:00:01.000</code> instead of <code>00:00:01.999</code>. <a href="https://github.com/Breakthrough/PySceneDetect/issues/611">#611</a></li>
-<li>[bugfix] <code>FrameTimecode.get_timecode()</code> now shows a negative time (e.g. from a negative PTS) as zero. Previously a large negative time gave output such as <code>-1:-6:00.000</code>. A negative <code>precision</code> now raises a <code>ValueError</code></li>
-<li>[bugfix] Allow image sequences as inputs when the default backend is already OpenCV <a href="https://github.com/Breakthrough/PySceneDetect/issues/620">#620</a></li>
-<li>[bugfix] Extra spaces in <code>split-video -a</code>/<code>--args</code> and <code>split_video_ffmpeg(arg_override=...)</code> no longer make ffmpeg fail <a href="https://github.com/Breakthrough/PySceneDetect/issues/634">#634</a><ul>
-<li>A doubled space can no longer be used to pass an empty value to ffmpeg</li>
-<li>An all-space <code>-a</code> is now the same as <code>-a ""</code>: config file <code>args</code> apply, then the built-in defaults</li>
-<li>An empty or all-space <code>arg_override</code> now runs ffmpeg with no extra encoding or <code>-map</code> arguments, instead of failing</li>
-</ul>
-</li>
-<li>[bugfix] The <code>detect-threshold</code> fade bias parameter is now correctly parsed as a percentage value (-100 to 100) in both the CLI and config file <a href="https://github.com/Breakthrough/PySceneDetect/issues/625">#625</a></li>
-<li>[bugfix] A crop region that ends on the last row/column of the frame no longer emits an erroneus "crop ends outside of video boundary" warning. The frame size used to select auto downscale was also one pixel too large <a href="https://github.com/Breakthrough/PySceneDetect/issues/623">#623</a></li>
-<li>[bugfix] <code>scenedetect.detect()</code> now closes the video when it returns or raises an exception. Previously the file stayed open, so on Windows it could not be deleted or moved right after the call <a href="https://github.com/Breakthrough/PySceneDetect/pull/616">#616</a></li>
-<li>[bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark <a href="https://github.com/Breakthrough/PySceneDetect/pull/633">#633</a><ul>
-<li>Previously, Windows defaulted to using the system code page on Python &lt;= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale</li>
-<li>Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.</li>
-</ul>
-</li>
-<li>[bugfix] The PyAV backend now raises <code>VideoOpenFailure</code> instead of <code>IndexError</code> if the input has no video stream (e.g. audio only) <a href="https://github.com/Breakthrough/PySceneDetect/issues/630">#630</a></li>
-<li>[general] Updates to Windows distributions:<ul>
-<li>Python 3.13 -&gt; Python 3.14</li>
-</ul>
-</li>
-</ul>
       </article>
 
       <div class="doc-meta-bar">
@@ -1136,6 +1151,7 @@
           <li>
             <a href="#pyscenedetect-07">PySceneDetect 0.7</a>
             <ul class="toc-sublist" role="list">
+              <li><a href="#pyscenedetect-074-december-5-2026">PySceneDetect 0.7.4 (December 5, 2026)</a></li>
               <li><a href="#pyscenedetect-073-november-8-2026">PySceneDetect 0.7.3 (November 8, 2026)</a></li>
               <li><a href="#pyscenedetect-072-october-11-2026">PySceneDetect 0.7.2 (October 11, 2026)</a></li>
               <li><a href="#pyscenedetect-071-july-21-2026">PySceneDetect 0.7.1 (July 21, 2026)</a></li>
@@ -1208,7 +1224,6 @@
             <a href="#development">Development</a>
             <ul class="toc-sublist" role="list">
               <li><a href="#pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</a></li>
-              <li><a href="#pyscenedetect-074-tbd">PySceneDetect 0.7.4 (TBD)</a></li>
             </ul>
           </li>
         </ul>
