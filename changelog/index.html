@@ -1100,6 +1100,7 @@
 <li>Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.</li>
 </ul>
 </li>
+<li>[bugfix] The PyAV backend now raises <code>VideoOpenFailure</code> instead of <code>IndexError</code> if the input has no video stream (e.g. audio only) <a href="https://github.com/Breakthrough/PySceneDetect/issues/630">#630</a></li>
 <li>[general] Updates to Windows distributions:<ul>
 <li>Python 3.13 -&gt; Python 3.14</li>
 </ul>
