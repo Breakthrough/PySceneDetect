@@ -516,6 +516,28 @@ False otherwise.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="scenedetect.stats_manager.StatsManager.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#scenedetect.stats_manager.StatsManager.to_dict" title="Permalink to this definition">¶</a></dt>
+<dd><p>Convert all stored metrics to a plain Python dictionary.</p>
+<p>Keys are stored keys: <code class="docutils literal notranslate"><span class="pre">FrameTimecode</span></code> for metrics set during detection, or 0-based
+<code class="docutils literal notranslate"><span class="pre">int</span></code> frame numbers (e.g. from <code class="docutils literal notranslate"><span class="pre">set_metrics(5,</span> <span class="pre">...)</span></code> or deprecated CSV loading).
+Frame numbers are estimates on VFR video (#569), so frames should be looked up using
+these returned keys. Unlike <code class="docutils literal notranslate"><span class="pre">save_to_csv()</span></code>, which skips int keys, this includes them.</p>
+<p>Example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">stats_manager</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">orient</span><span class="o">=</span><span class="s2">"index"</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Stored frame keys mapped to shallow copies of their metrics, in ascending order.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>dict</em>[<em>int</em> | <a class="reference internal" href="common.html#scenedetect.common.FrameTimecode" title="scenedetect.common.FrameTimecode"><em>FrameTimecode</em></a>, <em>dict</em>[<em>str</em>, <em>Any</em>]]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="scenedetect.stats_manager.StatsManager.valid_header">
 <em class="property"><span class="pre">static</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">valid_header</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#scenedetect.stats_manager.StatsManager.valid_header" title="Permalink to this definition">¶</a></dt>
 <dd><p>Check that the given CSV row is a valid header for a statsfile.</p>
@@ -675,6 +697,7 @@ False otherwise.</p>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.register_metrics"><code class="docutils literal notranslate"><span class="pre">register_metrics()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.save_to_csv"><code class="docutils literal notranslate"><span class="pre">save_to_csv()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.set_metrics"><code class="docutils literal notranslate"><span class="pre">set_metrics()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.to_dict"><code class="docutils literal notranslate"><span class="pre">to_dict()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scenedetect.stats_manager.StatsManager.valid_header"><code class="docutils literal notranslate"><span class="pre">valid_header()</span></code></a></li>
 </ul>
 </li>

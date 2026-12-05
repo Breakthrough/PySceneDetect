@@ -401,7 +401,8 @@ The following variables will be replaced in the template for each scene:
 $VIDEO_NAME, $SCENE_NUMBER, $START_TIME, $END_TIME, $START_FRAME, $END_FRAME</p></li>
 <li><p><strong>video_name</strong> (<em>str</em><em> | </em><em>None</em>) – Name of the video to be substituted in output_file_template. If not
 passed will be calculated from input_video_path automatically.</p></li>
-<li><p><strong>arg_override</strong> (<em>str</em>) – Allows overriding the arguments passed to ffmpeg for encoding.</p></li>
+<li><p><strong>arg_override</strong> (<em>str</em>) – Allows overriding the arguments passed to ffmpeg for encoding. An empty or
+all-space value passes no extra arguments; omitting it uses the default.</p></li>
 <li><p><strong>show_progress</strong> (<em>bool</em>) – If True, will show progress bar provided by tqdm (if installed).</p></li>
 <li><p><strong>show_output</strong> (<em>bool</em>) – If True, will show output from ffmpeg for first split.</p></li>
 <li><p><strong>suppress_output</strong> – [DEPRECATED] DO NOT USE. For backwards compatibility only.</p></li>
