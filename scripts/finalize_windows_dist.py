@@ -49,6 +49,7 @@ from _release_common import (  # noqa: E402
     hash_zip_contents,
     sha256_file,
     verify_authenticode,
+    write_sha256sums,
 )
 
 import scenedetect  # noqa: E402
@@ -174,9 +175,9 @@ def write_manifests(staging: Path, portable_zip: Path, msi: Path) -> None:
     manifest_path = staging / f"PySceneDetect-{VERSION}-win64.manifest.json"
     sums_path = staging / "SHA256SUMS"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    sums_path.write_text(
-        f"{msi_digest}  {msi.name}\n{portable_digest}  {portable_zip.name}\n",
-        encoding="utf-8",
+    write_sha256sums(
+        sums_path,
+        [(msi_digest, msi.name), (portable_digest, portable_zip.name)],
     )
     print(f"Wrote {manifest_path.name}")
     print(f"Wrote {sums_path.name}")

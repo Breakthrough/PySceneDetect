@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 CHUNK = 1 << 20  # 1 MiB
@@ -62,6 +63,12 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: f.read(CHUNK), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def write_sha256sums(path: Path, entries: Iterable[tuple[str, str]]) -> None:
+    """Write a `sha256sum -c` manifest with LF line endings on every platform."""
+    content = "".join(f"{digest}  {filename}\n" for digest, filename in entries)
+    path.write_bytes(content.encode("utf-8"))
 
 
 def hash_zip_contents(zip_path: Path) -> list[dict]:
