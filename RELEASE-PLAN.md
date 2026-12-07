@@ -24,7 +24,7 @@ Optional: version referenced below as `X.Y[.Z]` - replace with the real version 
 
 - [ ] Static analysis passing (ruff + pyright).
 - [ ] Unit tests green locally and in CI: `pytest -vv` (should collect `-m 'not release'` by default).
-- [ ] Release test suite green: manually trigger or make a release candidate tag, all 4 jobs (`static`, `release-tests`, `install-matrix`, `long-stress`) green across the OS and Python version matrix.
+- [ ] Release test suite green: manually trigger or make a release candidate tag, all 3 jobs (`static`, `release-tests`, `long-stress`) green across the OS and Python version matrix.
 - [ ] `pip-audit` clean (or exceptions documented in the changelog).
 
 ## 4. Prepare Windows Distribution
