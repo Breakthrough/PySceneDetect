@@ -75,6 +75,36 @@ def test_metrics():
     ]
 
 
+def test_to_dict():
+    stats = StatsManager()
+    assert stats.to_dict() == {}
+
+    frame_10 = FramePosition(Timecode(10, Fraction(1, 30)), 10)
+    frame_2 = FramePosition(Timecode(2, Fraction(1, 30)), 2)
+    first_frame_1 = FramePosition(Timecode(1000, Fraction(1, 30000)), 1)
+    second_frame_1 = FramePosition(Timecode(1001, Fraction(1, 30000)), 1)
+    assert first_frame_1.frame_number == second_frame_1.frame_number == 1
+    assert first_frame_1 != second_frame_1
+
+    stats.set_metrics(frame_10, {"score": 10.0})
+    stats.set_metrics(5, {"integer_key": 5.0})
+    stats.set_metrics(frame_2, {"score": 2.0})
+    stats.set_metrics(first_frame_1, {"score": 1.0, "first": 1.0})
+    stats.set_metrics(second_frame_1, {"score": 1.1, "second": 1.0})
+
+    metrics = stats.to_dict()
+    assert list(metrics) == [1, 2, 5, 10]
+    assert metrics == {
+        1: {"score": 1.1, "first": 1.0, "second": 1.0},
+        2: {"score": 2.0},
+        5: {"integer_key": 5.0},
+        10: {"score": 10.0},
+    }
+
+    metrics[2]["score"] = 20.0
+    assert stats.get_metrics(frame_2, ["score"]) == [2.0]
+
+
 def test_detector_metrics(test_video_file):
     """Test passing StatsManager to a SceneManager and using it for storing the frame metrics
     from a ContentDetector.

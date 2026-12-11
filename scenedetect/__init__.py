@@ -215,19 +215,19 @@ def detect(
             with RELATIVE frame numbering.
         TypeError: `start_time` or `end_time` are invalid types.
     """
-    video = open_video(video_path, backend=backend, frame_numbering=frame_numbering)
-    end_time = _resolve_end_time(start_time, end_time, video.frame_numbering)
-    if start_time is not None:
-        video.seek(start_time)
-    # To reduce memory consumption when not required, we only add a StatsManager if we
-    # need to save frame metrics to disk.
-    scene_manager = SceneManager(StatsManager() if stats_file_path else None)
-    scene_manager.add_detector(detector)
-    scene_manager.detect_scenes(
-        video=video,
-        show_progress=show_progress,
-        end_time=end_time,
-    )
+    with open_video(video_path, backend=backend, frame_numbering=frame_numbering) as video:
+        end_time = _resolve_end_time(start_time, end_time, video.frame_numbering)
+        if start_time is not None:
+            video.seek(start_time)
+        # To reduce memory consumption when not required, we only add a StatsManager if we
+        # need to save frame metrics to disk.
+        scene_manager = SceneManager(StatsManager() if stats_file_path else None)
+        scene_manager.add_detector(detector)
+        scene_manager.detect_scenes(
+            video=video,
+            show_progress=show_progress,
+            end_time=end_time,
+        )
     if scene_manager.stats_manager is not None and stats_file_path is not None:
         scene_manager.stats_manager.save_to_csv(csv_file=stats_file_path)
     return scene_manager.get_scene_list(start_in_scene=start_in_scene)

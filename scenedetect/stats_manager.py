@@ -169,6 +169,24 @@ class StatsManager:
         metrics = stats.metrics if stats is not None else dict()
         return all(metric_key in metrics for metric_key in metric_keys)
 
+    def to_dict(self) -> dict[int, dict[str, ty.Any]]:
+        """Convert all stored metrics to a plain Python dictionary.
+
+        Keys are zero-based frame ordinals. Metrics set with a ``FramePosition`` are
+        stored under its ``frame_number``; integer keys are included as well.
+
+        Example::
+
+            pandas.DataFrame.from_dict(stats_manager.to_dict(), orient="index")
+
+        Returns:
+            Stored frame keys mapped to shallow copies of their metrics, in ascending order.
+        """
+        return {
+            frame_number: self._frame_metrics[frame_number].metrics.copy()
+            for frame_number in sorted(self._frame_metrics)
+        }
+
     def is_save_required(self) -> bool:
         """Is Save Required: Checks if the stats have been updated since loading.
 

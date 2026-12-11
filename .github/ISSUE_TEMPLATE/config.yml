@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contribution Guidelines & AI Policy
+    url: https://github.com/Breakthrough/PySceneDetect/blob/main/CONTRIBUTING.md
+    about: PySceneDetect's contribution guidelines, quality bar, and AI policy. Required for first time contributors.
+  - name: Documentation
+    url: https://www.scenedetect.com/docs/
+    about: CLI and Python API documentation and examples.
+  - name: Discord Community
+    url: https://discord.gg/H83HbJngk7
+    about: Ask questions or get help from the PySceneDetect community.

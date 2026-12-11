@@ -25,20 +25,20 @@ skip_non_tags: true
 
 environment:
   matrix:
-    - PYTHON: "C:\\Python313-x64"
+    - PYTHON: "C:\\Python314-x64"
   # Encrypted AdvancedInstaller License
   ai_license_secret:
     secure: QRCPoNYF1nqgXDn7pHgBzg==
   ai_license_salt:
     secure: +Gy+SRk8JUsaM+5pMEKITiJxdLilrxHpkKlrZzR3C9DPwdgYLGxt5sJn6uXuAJg7e6JsKHcT7tRks/HcSKkHPw==
-  ffmpeg_version: "9.0.2"
+  ffmpeg_version: "9.1"
 
 # SignPath Config for Code Signing
 deploy:
 - provider: Webhook
   url: https://app.signpath.io/API/v1/f2efa44c-5b5c-45f2-b44f-8f9dde708313/Integrations/AppVeyor?ProjectSlug=PySceneDetect&SigningPolicySlug=release-signing
   authorization:
-     secure: FBgWCaxCCKOqc2spYf5NGWSNUGLbT5WeuC5U0k4Of1Ids9n51YWxhGlMyzLbdNBFe64RUcOSzk/N3emlQzbsJg==
+     secure: UQKnauO592YaPnm8aAH/Zm8FitBBQwrpYbpus8VuCFRUV1eVqLyit1jy0cbzFqmnXt7BE5x9zxyakX+KcoDZdw==
   on:
     APPVEYOR_REPO_TAG: true # keep casing this way for Linux builds where variables are case-sensitive
 
