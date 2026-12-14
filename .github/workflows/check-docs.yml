@@ -59,6 +59,17 @@ jobs:
             exit 1
           fi
 
+      - name: Check Man Page
+        shell: bash
+        run: |
+          sphinx-build -q -b man docs "${RUNNER_TEMP}/man"
+          # The .TH header line contains the build date and version, so it is left out of the comparison.
+          if ! diff <(grep -v '^\.TH ' docs/scenedetect.1) <(grep -v '^\.TH ' "${RUNNER_TEMP}/man/scenedetect.1"); then
+            echo 'Man page is out of date: docs/scenedetect.1 does not match the generated man page!'
+            echo 'Re-run "sphinx-build -b man docs build/man", copy build/man/scenedetect.1 to docs/ and commit it.'
+            exit 1
+          fi
+
       - name: Build Sphinx Reference (warnings as errors)
         shell: bash
         run: |

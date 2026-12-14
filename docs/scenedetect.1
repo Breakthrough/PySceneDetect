@@ -1,0 +1,1198 @@
+.\" Man page generated from reStructuredText.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "SCENEDETECT" "1" "Dec 14, 2026" "0.7.5-dev0" "PySceneDetect"
+.SH NAME
+scenedetect \- scene cut/transition detection program
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBConfig File:\fP \fI\%Configuration File\fP | \fBPython API:\fP \fI\%scenedetect Package\fP
+.UNINDENT
+.UNINDENT
+.sp
+PySceneDetect is a scene cut/transition detection program. PySceneDetect takes an input video, runs detection on it, and uses the resulting scene information to generate output. The syntax for using PySceneDetect is:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 [detector] [commands]\fP
+.UNINDENT
+.UNINDENT
+.sp
+For [detector] use \fI\%detect\-adaptive\fP or \fI\%detect\-content\fP to find fast cuts, and \fI\%detect\-threshold\fP for fades in/out. If [detector] is not specified, a default detector will be used.
+.SH USAGE
+.sp
+Split video wherever a new scene is detected:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 split\-video\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save scene list in CSV format with images at the start, middle, and end of each scene:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 list\-scenes save\-images\fP
+.UNINDENT
+.UNINDENT
+.sp
+Skip the first 10 seconds of the input video:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 time \-\-start 10s detect\-content\fP
+.UNINDENT
+.UNINDENT
+.sp
+Show summary of all options and commands:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-\-help\fP
+.UNINDENT
+.UNINDENT
+.sp
+Global options (e.g. \fI\%\-i/\-\-input\fP, \fI\%\-c/\-\-config\fP) must be specified before any commands and their options. The order of commands is not strict, but each command must only be specified once.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B \-i VIDEO, \-\-input VIDEO
+[REQUIRED] Input video file. Image sequences and URLs are supported.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-stdin
+Read the input video from standard input instead of \fI\%\-i/\-\-input\fP\&. Requires the pyav backend. An MP4 needs its index at the start of the file (ffmpeg \-movflags +faststart), otherwise remux to MKV or MPEG\-TS. Commands that need to seek in the video are not supported.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory for created files. If unset, working directory will be used. May be overridden by command options.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c FILE, \-\-config FILE
+Path to config file. See \fI\%config file reference\fP for details.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s CSV, \-\-stats CSV
+Stats file (.csv) to write frame metrics. Existing files will be overwritten. Used for tuning detection parameters and data analysis.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f FPS, \-\-framerate FPS, \-\-frame\-rate FPS
+Override frame rate with value as frames/sec.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. TIMECODE can be specified as number of frames (\-m 10), time in seconds (\-m 2.5), or timecode (\-m 00:02:53.633).
+.sp
+Default: \fB0.6s\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-drop\-short\-scenes
+Drop scenes shorter than \fI\%\-m/\-\-min\-scene\-len\fP, instead of combining with neighbors.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-merge\-last\-scene
+Merge last scene with previous if shorter than \fI\%\-m/\-\-min\-scene\-len\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-b BACKEND, \-\-backend BACKEND
+Backend to use for video input. Backend options can be set using a config file (\fI\%\-c/\-\-config\fP). [available: opencv, pyav, moviepy]
+.sp
+Default: \fBopencv\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-crop X0 Y0 X1 Y1
+Crop input video. Specified as two points representing top left and bottom right corner of crop region. 0 0 is top\-left of the video frame. Bounds are inclusive (e.g. for a 100x100 video, the region covering the whole frame is 0 0 99 99).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d N, \-\-downscale N
+Integer factor to downscale video by before processing. If unset or 0, value is selected based on resolution. Set \-d 1 to disable downscaling.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-fs N, \-\-frame\-skip N
+Skip N frames during processing. Reduces processing speed at expense of accuracy. \-fs 1 skips every other frame processing 50% of the video, \-fs 2 processes 33% of the video frames, \-fs 3 processes 25%, etc...
+.sp
+Default: \fB0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v LEVEL, \-\-verbosity LEVEL
+Amount of information to show. LEVEL must be one of: debug, info, warning, error, none. Overrides \fI\%\-q/\-\-quiet\fP\&.
+.sp
+Default: \fBinfo\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l FILE, \-\-logfile FILE
+Save debug log to FILE. Appends to existing file if present.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q, \-\-quiet
+Suppress output to terminal/stdout. Equivalent to setting \fI\%\-\-verbosity=none\fP\&.
+.UNINDENT
+.sp
+Python API Equivalents
+.sp
+Global options, their config file keys, and their Python API counterparts.
+.TS
+center;
+|l|l|l|.
+_
+T{
+Option
+T}	T{
+Config file
+T}	T{
+Python API
+T}
+_
+T{
+\fI\%\-i/\-\-input\fP
+T}	T{
+T}	T{
+\fI\%open_video()\fP, \fI\%detect()\fP
+T}
+_
+T{
+\fI\%\-\-stdin\fP
+T}	T{
+T}	T{
+\fI\%VideoStreamAv\fP (\fBpath_or_io\fP)
+T}
+_
+T{
+\fI\%\-o/\-\-output\fP
+T}	T{
+\fI\%[global] output\fP
+T}	T{
+\fBoutput_dir\fP argument of \fI\%save_images()\fP and \fI\%split_video_ffmpeg()\fP; output path argument of each \fBwrite_scene_list*\fP function
+T}
+_
+T{
+\fI\%\-c/\-\-config\fP
+T}	T{
+T}	T{
+\fICLI only\fP
+T}
+_
+T{
+\fI\%\-s/\-\-stats\fP
+T}	T{
+T}	T{
+\fI\%StatsManager\fP, \fI\%detect()\fP (\fBstats_file_path\fP)
+T}
+_
+T{
+\fI\%\-f/\-\-frame\-rate\fP
+T}	T{
+T}	T{
+\fI\%open_video()\fP (\fBframe_rate\fP)
+T}
+_
+T{
+\fI\%\-m/\-\-min\-scene\-len\fP
+T}	T{
+\fI\%[global] min\-scene\-len\fP
+T}	T{
+\fI\%Detector\fP argument \fBmin_scene_len\fP
+T}
+_
+T{
+\fI\%\-\-drop\-short\-scenes\fP
+T}	T{
+\fI\%[global] drop\-short\-scenes\fP
+T}	T{
+\fICLI only\fP
+T}
+_
+T{
+\fI\%\-\-merge\-last\-scene\fP
+T}	T{
+\fI\%[global] merge\-last\-scene\fP
+T}	T{
+\fICLI only\fP
+T}
+_
+T{
+\fI\%\-b/\-\-backend\fP
+T}	T{
+\fI\%[global] backend\fP
+T}	T{
+\fI\%open_video()\fP (\fBbackend\fP), \fI\%AVAILABLE_BACKENDS\fP
+T}
+_
+T{
+\fI\%\-\-crop\fP
+T}	T{
+\fI\%[global] crop\fP
+T}	T{
+\fI\%SceneManager.crop\fP
+T}
+_
+T{
+\fI\%\-d/\-\-downscale\fP
+T}	T{
+\fI\%[global] downscale\fP
+T}	T{
+\fI\%SceneManager.downscale\fP, \fI\%SceneManager.auto_downscale\fP
+T}
+_
+T{
+\fI\%\-fs/\-\-frame\-skip\fP
+T}	T{
+\fI\%[global] frame\-skip\fP
+T}	T{
+\fI\%SceneManager.detect_scenes\fP (\fBframe_skip\fP)
+T}
+_
+T{
+\fI\%\-v/\-\-verbosity\fP
+T}	T{
+\fI\%[global] verbosity\fP
+T}	T{
+\fI\%init_logger()\fP (\fBlog_level\fP)
+T}
+_
+T{
+\fI\%\-l/\-\-logfile\fP
+T}	T{
+T}	T{
+\fI\%init_logger()\fP (\fBlog_file\fP)
+T}
+_
+T{
+\fI\%\-q/\-\-quiet\fP
+T}	T{
+\fI\%[global] verbosity\fP
+T}	T{
+\fI\%init_logger()\fP (\fBshow_stdout\fP)
+T}
+_
+.TE
+.SH DETECTORS
+.SS \fBdetect\-adaptive\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%AdaptiveDetector\fP (\fI\%option table\fP) | \fBConfig File:\fP \fI\%[detect\-adaptive]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Find fast cuts using diffs in HSL colorspace (rolling average).
+.sp
+Two\-pass algorithm that first calculates frame scores with \fI\%detect\-content\fP, and then applies a rolling average when processing the result. This can help mitigate false detections in situations such as camera movement.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 detect\-adaptive\fP
+.sp
+\fBscenedetect \-i video.mp4 detect\-adaptive \-\-threshold 3.2\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-t VAL, \-\-threshold VAL
+Threshold (float) that frame score must exceed to trigger a cut. Refers to \(dqadaptive_ratio\(dq in stats file.
+.sp
+Default: \fB3.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c VAL, \-\-min\-content\-val VAL
+Minimum threshold (float) that \(dqcontent_val\(dq must exceed to trigger a cut.
+.sp
+Default: \fB15.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f VAL, \-\-frame\-window VAL
+Size of window to detect deviations from mean. Represents how many frames before/after the current one to use for mean.
+.sp
+Default: \fB2\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-w HUE SAT LUM EDGE, \-\-weights HUE SAT LUM EDGE
+Weights of 4 components (\(dqdelta_hue\(dq, \(dqdelta_sat\(dq, \(dqdelta_lum\(dq, \(dqdelta_edges\(dq) used to calculate \(dqcontent_val\(dq.
+.sp
+Default: \fB1.0 1.0 1.0 0.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l, \-\-luma\-only
+Only use luma (brightness) channel. Useful for greyscale videos. Equivalent to \(dq\-\-weights 0 0 1 0\(dq.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-k N, \-\-kernel\-size N
+Size of kernel for expanding detected edges. Must be an odd integer >= 3, or \-1 for auto size. Auto size is estimated using video resolution.
+.sp
+Default: \fBauto\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. Overrides global option \fI\%\-m/\-\-min\-scene\-len\fP\&. TIMECODE can be specified in frames (\-m 100), in seconds with \fBs\fP suffix (\-m 3.5s), or timecode (\-m 00:01:52.778).
+.UNINDENT
+.SS \fBdetect\-content\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%ContentDetector\fP (\fI\%option table\fP) | \fBConfig File:\fP \fI\%[detect\-content]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Find fast cuts using differences in HSL (filtered).
+.sp
+For each frame, a score from 0 to 255.0 is calculated which represents the difference in content between the current and previous frame (higher = more different). A cut is generated when a frame score exceeds \fI\%\-t/\-\-threshold\fP\&. Frame scores are saved under the \(dqcontent_val\(dq column in a statsfile.
+.sp
+Scores are calculated from several components which are also recorded in the statsfile:
+.INDENT 0.0
+.INDENT 3.5
+.INDENT 0.0
+.IP \(bu 2
+\fIdelta_hue\fP: Difference between pixel hue values of adjacent frames.
+.IP \(bu 2
+\fIdelta_sat\fP: Difference between pixel saturation values of adjacent frames.
+.IP \(bu 2
+\fIdelta_lum\fP: Difference between pixel luma (brightness) values of adjacent frames.
+.IP \(bu 2
+\fIdelta_edges\fP: Difference between calculated edges of adjacent frames. Typically larger than other components, so threshold may need to be increased to compensate.
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.sp
+Once calculated, these components are multiplied by the specified \fI\%\-w/\-\-weights\fP to calculate the final frame score (\(dqcontent_val\(dq).  Weights are set as a set of 4 numbers in the form (\fIdelta_hue\fP, \fIdelta_sat\fP, \fIdelta_lum\fP, \fIdelta_edges\fP). For example, \(dq\-\-weights 1.0 0.5 1.0 0.2 \-\-threshold 32\(dq is a good starting point for trying edge detection. The final sum is normalized by the weight of all components, so they need not equal 100%. Edge detection is disabled by default to improve performance.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 detect\-content\fP
+.sp
+\fBscenedetect \-i video.mp4 detect\-content \-\-threshold 27.5\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-t VAL, \-\-threshold VAL
+The max difference (0.0 to 255.0) that adjacent frames score must exceed to trigger a cut. Lower values are more sensitive to shot changes. Refers to \(dqcontent_val\(dq in stats file.
+.sp
+Default: \fB27.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-w HUE SAT LUM EDGE, \-\-weights HUE SAT LUM EDGE
+Weights of 4 components used to calculate frame score from (delta_hue, delta_sat, delta_lum, delta_edges).
+.sp
+Default: \fB1.0 1.0 1.0 0.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l, \-\-luma\-only
+Only use luma (brightness) channel. Useful for greyscale videos. Equivalent to setting \-w 0 0 1 0.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-k N, \-\-kernel\-size N
+Size of kernel for expanding detected edges. Must be an odd integer >= 3, or \-1 for auto size. Auto size is estimated using video resolution.
+.sp
+Default: \fBauto\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. Overrides global option \fI\%\-m/\-\-min\-scene\-len\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f MODE, \-\-filter\-mode MODE
+Mode used to enforce \fI\%\-m/\-\-min\-scene\-len\fP option. Can be one of: merge, suppress.
+.sp
+Default: \fBmerge\fP
+.UNINDENT
+.SS \fBdetect\-hash\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%HashDetector\fP (\fI\%option table\fP) | \fBConfig File:\fP \fI\%[detect\-hash]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Find fast cuts using perceptual hashing.
+.sp
+The perceptual hash is taken of adjacent frames, and used to calculate the hamming distance between them. The distance is then normalized by the squared size of the hash, and compared to the threshold.
+.sp
+Saved as the \fBhash_dist\fP metric in a statsfile.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 detect\-hash\fP
+.sp
+\fBscenedetect \-i video.mp4 detect\-hash \-\-size 32 \-\-lowpass 3\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-t VAL, \-\-threshold VAL
+Max distance between hash values (0.0 to 1.0) of adjacent frames. Lower values are more sensitive to changes.
+.sp
+Default: \fB0.35\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s SIZE, \-\-size SIZE
+Size of square of low frequency data to include from the discrete cosine transform.
+.sp
+Default: \fB8\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l FRAC, \-\-lowpass FRAC
+How much high frequency information to filter from the DCT. 2 means keep lower 1/2 of the frequency data, 4 means only keep 1/4, etc...
+.sp
+Default: \fB2\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. Overrides global min\-scene\-len (\-m) setting. TIMECODE can be specified as exact number of frames, a time in seconds followed by s, or a timecode in the format HH:MM:SS or HH:MM:SS.nnn.
+.UNINDENT
+.SS \fBdetect\-hist\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%HistogramDetector\fP (\fI\%option table\fP) | \fBConfig File:\fP \fI\%[detect\-hist]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Find fast cuts by differencing YUV histograms.
+.sp
+Uses Y channel after converting each frame to YUV to create a histogram of each frame. Histograms between frames are compared to determine a score for how similar they are.
+.sp
+Saved as the \fBhist_diff\fP metric in a statsfile.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 detect\-hist\fP
+.sp
+\fBscenedetect \-i video.mp4 detect\-hist \-\-threshold 0.1 \-\-bins 240\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-t VAL, \-\-threshold VAL
+Max difference (0.0 to 1.0) between histograms of adjacent frames. Lower values are more sensitive to changes.
+.sp
+Default: \fB0.2\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-b NUM, \-\-bins NUM
+The number of bins to use for the histogram calculation.
+.sp
+Default: \fB128\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. Overrides global min\-scene\-len (\-m) setting. TIMECODE can be specified as exact number of frames, a time in seconds followed by s, or a timecode in the format HH:MM:SS or HH:MM:SS.nnn.
+.UNINDENT
+.SS \fBdetect\-threshold\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%ThresholdDetector\fP (\fI\%option table\fP) | \fBConfig File:\fP \fI\%[detect\-threshold]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Find fade in/out using averaging.
+.sp
+Detects fade\-in and fade\-out events using average pixel values. Resulting cuts are placed between adjacent fade\-out and fade\-in events.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 detect\-threshold\fP
+.sp
+\fBscenedetect \-i video.mp4 detect\-threshold \-\-threshold 15\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-t VAL, \-\-threshold VAL
+Threshold (integer) that frame score must exceed to start a new scene. Refers to \(dqdelta_rgb\(dq in stats file.
+.sp
+Default: \fB12.0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f PERCENT, \-\-fade\-bias PERCENT
+Percent (%) from \-100 to 100 of timecode skew of cut placement. \-100 indicates the start frame, +100 indicates the end frame, and 0 is the middle of both.
+.sp
+Default: \fB0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l, \-\-add\-last\-scene
+If set and video ends after a fade\-out event, generate a final cut at the last fade\-out position.
+.sp
+Default: \fByes\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-min\-out\-length TIMECODE
+Minimum time spent faded out before a cut is allowed. Ignores shorter fades even when the minimum scene length is met. Also applies to a final fade\-out, including the last processed frame. Zero allows fades of any duration. TIMECODE can be specified in frames (4), seconds with an \fBs\fP suffix (0.4s), or timecode (00:00:00.400).
+.sp
+Default: \fB0.1s\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m TIMECODE, \-\-min\-scene\-len TIMECODE
+Minimum length of any scene. Overrides global option \fI\%\-m/\-\-min\-scene\-len\fP\&. TIMECODE can be specified in frames (\-m 100), in seconds with \fBs\fP suffix (\-m 3.5s), or timecode (\-m 00:01:52.778).
+.UNINDENT
+.SH COMMANDS
+.SS \fBlist\-scenes\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list()\fP | \fBConfig File:\fP \fI\%[list\-scenes]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Create scene list CSV file (will be named $VIDEO_NAME\-Scenes.csv by default).
+.SS Examples
+.sp
+Default:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 list\-scenes\fP
+.UNINDENT
+.UNINDENT
+.sp
+Without cut list (RFC 4180 compliant CSV):
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 list\-scenes \-\-skip\-cuts\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save videos to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use for the scene list CSV file. You can use the $VIDEO_NAME macro in the file name. Note that you may have to wrap the name using single quotes or use escape characters (e.g. \-f $VIDEO_NAME\-Scenes.csv).
+.sp
+Default: \fB$VIDEO_NAME\-Scenes.csv\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-no\-output\-file
+Only print scene list.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q, \-\-quiet
+Suppress printing scene list.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s, \-\-skip\-cuts
+Skip cutting list as first row in the CSV file. Set for RFC 4180 compliant output.
+.UNINDENT
+.SS \fBload\-scenes\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fInone (CLI only)\fP | \fBConfig File:\fP \fI\%[load\-scenes]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Load scenes from CSV instead of detecting. Can be used with CSV generated by \fI\%list\-scenes\fP\&. Scenes are loaded using the specified column as cut locations (frame number or timecode).
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 load\-scenes \-i scenes.csv\fP
+.sp
+\fBscenedetect \-i video.mp4 load\-scenes \-i scenes.csv \-\-start\-col\-name \(dqStart Timecode\(dq\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-i FILE, \-\-input FILE
+Scene list to read cut information from.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c STRING, \-\-start\-col\-name STRING
+Name of column used to mark scene cuts.
+.sp
+Default: \fB\(dqStart Frame\(dq\fP
+.UNINDENT
+.SS \fBsave\-chapters\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list_ffmetadata()\fP | \fBConfig File:\fP \fI\%[save\-chapters]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save scenes as chapters in FFmetadata format.
+.sp
+The chapters can be added to a video with ffmpeg without re\-encoding, e.g.:
+.INDENT 0.0
+.INDENT 3.5
+\fBffmpeg \-i video.mp4 \-i video\-Chapters.txt \-map_chapters 1 \-codec copy output.mp4\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME\-Chapters.txt\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t NAME, \-\-title NAME
+Chapter title format to use. Can use $VIDEO_NAME and $SCENE_NUMBER macros.
+.sp
+Default: \fB\(dqScene $SCENE_NUMBER\(dq\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save chapters file to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.SS \fBsave\-edl\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list_edl()\fP | \fBConfig File:\fP \fI\%[save\-edl]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save cuts in EDL format (CMX 3600).
+.sp
+Timecodes are non\-drop\-frame (HH:MM:SS:FF), counting frames at the nominal rate: 24 frames per
+timecode second at 23.976 fps, 30 at 29.97 fps, and so on.
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME.edl\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t NAME, \-\-title NAME
+Title format to use.
+.sp
+Default: \fB$VIDEO_NAME\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-r REEL, \-\-reel REEL
+Reel name to use.
+.sp
+Default: \fBAX\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save EDL file to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s TIMECODE, \-\-start\-timecode TIMECODE
+Start timecode added to every event so the EDL aligns with the source media\(aqs on\-screen timecode. Accepts non\-drop\-frame SMPTE HH:MM:SS:FF or 8 digits (HHMMSSFF, e.g. 01000000).
+.UNINDENT
+.SS \fBsave\-fcp\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list_fcpx()\fP, \fI\%write_scene_list_fcp7()\fP | \fBConfig File:\fP \fI\%[save\-fcp]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save cuts in Final Cut Pro XML format (FCP7 xmeml or FCPX).
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME.xml\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-format TYPE
+Format to export. TYPE must be one of: fcpx, fcp7.
+.sp
+Default: \fBfcpx\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save XML file to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.SS \fBsave\-html\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list_html()\fP | \fBConfig File:\fP \fI\%[save\-html]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save scene list to HTML file.
+.sp
+To customize image generation, specify the \fI\%save\-images\fP command before \fI\%save\-html\fP\&. This command always uses the result of the preceding \fI\%save\-images\fP command, or runs it with the default config values unless \fB\-\-no\-images\fP is set.
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use for the scene list HTML file. You can use the $VIDEO_NAME macro in the file name. Note that you may have to wrap the format name using single quotes.
+.sp
+Default: \fB$VIDEO_NAME\-Scenes.html\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n, \-\-no\-images
+Do not include images with the result.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-w pixels, \-\-image\-width pixels
+Width in pixels of the images in the resulting HTML table.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-h pixels, \-\-image\-height pixels
+Height in pixels of the images in the resulting HTML table.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s, \-\-show
+Automatically open resulting HTML when processing is complete.
+.UNINDENT
+.SS \fBsave\-images\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%save_images()\fP | \fBConfig File:\fP \fI\%[save\-images]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save images from each detected scene.
+.SS Examples
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 save\-images \-\-num\-images 5\fP
+.sp
+\fBscenedetect \-i video.mp4 save\-images \-\-interval 2s \-\-max\-images 10\fP
+.sp
+\fBscenedetect \-i video.mp4 save\-images \-\-width 1024\fP
+.sp
+\fBscenedetect \-i video.mp4 save\-images \-\-filename \e$SCENE_NUMBER\-img\e$IMAGE_NUMBER\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory for images. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format \fIwithout\fP extension to use when saving images. You can use the $VIDEO_NAME, $SCENE_NUMBER, $IMAGE_NUMBER, and $FRAME_NUMBER macros in the file name. You may have to use escape characters (e.g. \-f $SCENE_NUMBER\-Image\-$IMAGE_NUMBER) or single quotes.
+.sp
+Default: \fB$VIDEO_NAME\-Scene\-$SCENE_NUMBER\-$IMAGE_NUMBER\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n N, \-\-num\-images N
+Number of images to generate per scene. Will always include start/end frame, unless \-n 1, in which case the image will be the frame at the mid\-point of the scene. Cannot be used with \fI\%\-i/\-\-interval\fP\&.
+.sp
+Default: \fB3\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-i DURATION, \-\-interval DURATION
+Generate one image per DURATION of each scene instead of a fixed number, so longer scenes get more images. Each scene gets floor(length / DURATION) + 1 images, chosen the same way as with \fI\%\-n/\-\-num\-images\fP\&. Use \-\-min\-images and \-\-max\-images to limit the number of images per scene. DURATION can be specified in frames (\-i 24), in seconds with \fBs\fP suffix (\-i 1.5s), or timecode (\-i 00:00:01.500). Cannot be used with \fI\%\-n/\-\-num\-images\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-min\-images N
+Minimum number of images per scene. Can only be used with \fI\%\-i/\-\-interval\fP\&.
+.sp
+Default: \fB1\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-max\-images N
+Maximum number of images per scene, or 0 for no limit. Can only be used with \fI\%\-i/\-\-interval\fP\&.
+.sp
+Default: \fB0\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-j, \-\-jpeg
+Set output format to JPEG (default).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-w, \-\-webp
+Set output format to WebP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q Q, \-\-quality Q
+JPEG/WebP encoding quality, from 0\-100 (higher indicates better quality). For WebP, 100 indicates lossless.
+.sp
+Default: \fB95\fP (jpeg), \fB100\fP (webp)
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p, \-\-png
+Set output format to PNG.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c C, \-\-compression C
+PNG compression rate, from 0\-9. Higher values produce smaller files but result in longer compression time. This setting does not affect image quality, only file size.
+.sp
+Default: \fB3\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m DURATION, \-\-frame\-margin DURATION
+Padding around the beginning/end of each scene used when selecting which frames to extract. DURATION can be specified in frames (\-m 1), in seconds with \fBs\fP suffix (\-m 0.1s), or timecode (\-m 00:00:00.100).
+.sp
+Default: \fB1\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s S, \-\-scale S
+Factor to scale images by. Ignored if \fI\%\-W/\-\-width\fP or \fI\%\-H/\-\-height\fP is set.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-H H, \-\-height H
+Height (pixels) of images.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-W W, \-\-width W
+Width (pixels) of images.
+.UNINDENT
+.SS \fBsave\-keyframes\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fInone (CLI only)\fP | \fBConfig File:\fP \fI\%[save\-keyframes]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save detected cuts using keyframe format v1.
+.sp
+Frame numbers are currently approximate for variable framerate (VFR) video.
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME\-keyframes.txt\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save keyframes to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.SS \fBsave\-otio\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%write_scene_list_otio()\fP | \fBConfig File:\fP \fI\%[save\-otio]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save cuts as an OTIO timeline.
+.sp
+Uses the Timeline.1 schema. OTIO (OpenTimelineIO) timelines can be imported by many video editors.
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME.otio\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-n NAME, \-\-name NAME
+Name of timeline to use.
+.sp
+Default: \fB\(dq$VIDEO_NAME (PySceneDetect)\(dq\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save OTIO file to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-audio
+Include audio track (default).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-no\-audio
+Exclude audio track.
+.UNINDENT
+.SS \fBsave\-qp\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fInone (CLI only)\fP | \fBConfig File:\fP \fI\%[save\-qp]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Save cuts as keyframes (I\-frames) for video encoding.
+.sp
+The resulting QP file can be used with the \fB\-\-qpfile\fP argument in x264/x265.
+.SS Options
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+Filename format to use.
+.sp
+Default: \fB$VIDEO_NAME.qp\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save QP file to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d, \-\-disable\-shift
+Disable shifting frame numbers by start time.
+.UNINDENT
+.SS \fBsplit\-video\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%split_video_ffmpeg()\fP, \fI\%split_video_mkvmerge()\fP | \fBConfig File:\fP \fI\%[split\-video]\fP
+.UNINDENT
+.UNINDENT
+.sp
+Split input video using ffmpeg or mkvmerge.
+.SS Examples
+.sp
+Default:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 split\-video\fP
+.UNINDENT
+.UNINDENT
+.sp
+Codec\-copy mode (not frame accurate):
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 split\-video \-\-copy\fP
+.UNINDENT
+.UNINDENT
+.sp
+Customized filenames:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 split\-video \-\-filename \e$VIDEO_NAME\-Clip\-\e$SCENE_NUMBER\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-o DIR, \-\-output DIR
+Output directory to save videos to. Overrides global option \fI\%\-o/\-\-output\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f NAME, \-\-filename NAME
+File name format to use when saving videos, with or without extension. You can use $VIDEO_NAME and $SCENE_NUMBER macros in the filename. You may have to wrap the format in single quotes or use escape characters to avoid variable expansion (e.g. \-f $VIDEO_NAME\-Scene\-$SCENE_NUMBER).
+.sp
+Default: \fB$VIDEO_NAME\-Scene\-$SCENE_NUMBER\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q, \-\-quiet
+Hide output from external video splitting tool.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c, \-\-copy
+Copy instead of re\-encode. Faster but less precise.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-hq, \-\-high\-quality
+Encode video with higher quality, overrides \-f option if present. Equivalent to: \fI\%\-\-rate\-factor=17\fP \fI\%\-\-preset=slow\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-crf RATE, \-\-rate\-factor RATE
+Video encoding quality (x264 constant rate factor), from 0\-100, where lower is higher quality (larger output). 0 indicates lossless.
+.sp
+Default: \fB22\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p LEVEL, \-\-preset LEVEL
+Video compression quality (x264 preset). Can be one of: ultrafast, superfast, veryfast, faster, fast, medium, slow, slower, veryslow. Faster modes take less time but output may be larger.
+.sp
+Default: \fBveryfast\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a ARGS, \-\-args ARGS
+Override codec arguments passed to FFmpeg when splitting scenes. Use double quotes (\(dq) around arguments. Must specify at least audio/video codec.
+.sp
+Default: \fB\(dq\-map 0:v:0 \-map 0:a? \-map 0:s? \-c:v libx264 \-preset veryfast \-crf 22 \-c:a aac\(dq\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m, \-\-mkvmerge
+Split video using mkvmerge. Faster than re\-encoding, but less precise. If set, options other than \fI\%\-f/\-\-filename\fP, \fI\%\-q/\-\-quiet\fP and \fI\%\-o/\-\-output\fP will be ignored. Note that mkvmerge automatically appends the $SCENE_NUMBER suffix.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-\-expand
+Extend the first/last output clips to cover the full input video, even if \fBtime \-s/\-e\fP limited the analysis window. Useful for keeping content outside the analyzed region attached to the adjacent split.
+.UNINDENT
+.SS \fBtime\fP
+.sp
+\fBSEE ALSO:\fP
+.INDENT 0.0
+.INDENT 3.5
+\fBPython API:\fP \fI\%detect()\fP (\fBstart_time\fP, \fBend_time\fP), \fI\%SceneManager.detect_scenes\fP (\fBduration\fP, \fBend_time\fP), \fI\%VideoStream.seek\fP
+.UNINDENT
+.UNINDENT
+.sp
+Set start/end/duration of input video.
+.sp
+Values can be specified as seconds (SSSS.nn), frames (NNNN), or timecode (HH:MM:SS.nnn). For example, to process only the first minute of a video:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 time \-\-end 00:01:00\fP
+.sp
+\fBscenedetect \-i video.mp4 time \-\-duration 60.0\fP
+.UNINDENT
+.UNINDENT
+.sp
+Note that \-\-end and \-\-duration are mutually exclusive (i.e. only one of the two can be set). Lastly, the following is an example using absolute frame numbers to process frames 0 through 1000:
+.INDENT 0.0
+.INDENT 3.5
+\fBscenedetect \-i video.mp4 time \-\-start 0 \-\-end 1000\fP
+.UNINDENT
+.UNINDENT
+.SS Options
+.INDENT 0.0
+.TP
+.B \-s TIMECODE, \-\-start TIMECODE
+Time in video to start detection. TIMECODE can be specified as seconds (\fI\%\-\-start=100.0\fP), frames (\fI\%\-\-start=100\fP), or timecode (\fI\%\-\-start=00:01:40.000\fP).
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d TIMECODE, \-\-duration TIMECODE
+Maximum time in video to process. TIMECODE format is the same as other arguments. Mutually exclusive with \fI\%\-e/\-\-end\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-e TIMECODE, \-\-end TIMECODE
+Time in video to end detecting scenes. TIMECODE format is the same as other arguments. Mutually exclusive with \fI\%\-d/\-\-duration\fP
+.UNINDENT
+.SS \fBhelp\fP, \fBversion\fP, and \fBabout\fP
+.sp
+\fBscenedetect \-\-help\fP will print PySceneDetect options, commands, and examples. You can also specify:
+.INDENT 0.0
+.INDENT 3.5
+.INDENT 0.0
+.IP \(bu 2
+\fBscenedetect [command] \-\-help\fP to show options and examples \fIfor\fP a command or detector
+.IP \(bu 2
+\fBscenedetect help\fP command to print full reference of all options, commands, and examples
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.sp
+\fBscenedetect version\fP prints the version of PySceneDetect that is installed, as well as system dependencies.
+.sp
+\fBscenedetect about\fP prints PySceneDetect copyright, licensing, and redistribution information. This includes a list of all third\-party software components that PySceneDetect uses or interacts with, as well as a reference to the license and copyright information for each component.
+.SH AUTHOR
+Brandon Castellano
+.SH COPYRIGHT
+2014, Brandon Castellano
+.\" Generated by docutils manpage writer.
+.
