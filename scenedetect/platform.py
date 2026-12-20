@@ -26,8 +26,6 @@ import subprocess
 import sys
 import urllib.parse
 
-import cv2
-
 StrPath = str | os.PathLike[str]
 """Type hint for filesystem paths. Accepts a `str` or any object implementing :class:`os.PathLike`
 (e.g. :class:`pathlib.Path`)."""
@@ -109,6 +107,7 @@ def get_cv2_imwrite_params() -> dict[str, int | None]:
         'png': cv2.IMWRITE_PNG_COMPRESSION, ...}. Parameter will be None if not found on the
         current system library (e.g. {'jpg': None}).
     """
+    import cv2
 
     def _get_cv2_param(param_name: str) -> int | None:
         if param_name.startswith("CV_"):
