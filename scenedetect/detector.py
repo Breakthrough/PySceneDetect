@@ -201,6 +201,12 @@ class FlashFilter:
         assert frame_rate is not None and frame_rate >= 0
         assert self._last_above is not None
         min_length_met: bool = self._min_length_met(self._last_above, timecode)
+        # A merged group which ended while still too short disarms the filter without a cut. This
+        # must be checked before `_last_above` is advanced past the end of the group.
+        if self._merge_triggered and min_length_met:
+            assert self._merge_start is not None
+            if not self._min_length_met(self._merge_start, self._last_above):
+                self._merge_triggered = False
         # Ensure last frame is always advanced to the most recent one that was above the threshold.
         if above_threshold:
             self._last_above = timecode
