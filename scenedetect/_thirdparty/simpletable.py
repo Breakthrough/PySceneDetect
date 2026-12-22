@@ -213,7 +213,7 @@ class SimpleTable:
         css_class -- table CSS class
         """
         rows = rows or []
-        if isinstance(rows[0], SimpleTableRow):
+        if rows and isinstance(rows[0], SimpleTableRow):
             self.rows = rows
         else:
             self.rows = [SimpleTableRow(row) for row in rows]
