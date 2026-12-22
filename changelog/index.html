@@ -1126,6 +1126,10 @@
 <li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run. It is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
 <li>[bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut</li>
 </ul>
+<h4 id="api-changes_5">API Changes</h4>
+<ul>
+<li>[bugfix] <code>TransnetV2Detector</code> no longer drops the first cut of a video, or the last cut of a merged group at the end of a video, when <code>min_scene_len</code> is more than 0. A cut exactly <code>min_scene_len</code> after the last one is also kept when the length is given in seconds <a href="https://github.com/Breakthrough/PySceneDetect/issues/652">#652</a></li>
+</ul>
 <h3 id="pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</h3>
 <p>Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.</p>
       </article>
