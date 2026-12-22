@@ -16,10 +16,18 @@ all platform/library/OS-specific compatibility fixes.
 """
 
 import platform
+import subprocess
 
 import pytest
 
-from scenedetect.platform import CommandTooLong, get_file_name, invoke_command, is_url
+from scenedetect.platform import (
+    CommandTooLong,
+    get_file_name,
+    get_mkvmerge_version,
+    get_system_version_info,
+    invoke_command,
+    is_url,
+)
 
 
 def test_invoke_command():
@@ -85,3 +93,50 @@ def test_is_url():
     assert not is_url("/tmp/clip.mp4")
     assert not is_url(r"C:\videos\clip.mp4")
     assert not is_url("img_%04d.jpg")
+
+
+def test_get_mkvmerge_version_parses_output(monkeypatch):
+    """The version string is parsed out of mkvmerge's output."""
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda args, **kwargs: "mkvmerge v82.0 ('Doom') 64-bit\n"
+    )
+
+    assert get_mkvmerge_version() == "v82.0 ('Doom') 64-bit"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError(2, "No such file or directory", "mkvmerge"),
+        PermissionError(13, "Permission denied", "mkvmerge"),
+        OSError(8, "Exec format error", "mkvmerge"),
+    ],
+    ids=["missing", "not-executable", "exec-format-error"],
+)
+def test_get_mkvmerge_version_unusable_binary(monkeypatch, error):
+    """A binary that is present but cannot be executed is reported as not installed."""
+
+    def raise_error(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(subprocess, "check_output", raise_error)
+
+    assert get_mkvmerge_version() is None
+
+
+def test_version_info_reports_unusable_mkvmerge(monkeypatch):
+    """`scenedetect version` still renders when mkvmerge exists but cannot be executed."""
+    check_output = subprocess.check_output
+
+    def raise_for_mkvmerge(args, **kwargs):
+        if args[0] == "mkvmerge":
+            raise PermissionError(13, "Permission denied", "mkvmerge")
+        return check_output(args=args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "check_output", raise_for_mkvmerge)
+
+    row = next(
+        line for line in get_system_version_info().splitlines() if line.startswith("mkvmerge")
+    )
+
+    assert row.split()[-2:] == ["Not", "Installed"]
