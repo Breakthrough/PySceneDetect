@@ -901,6 +901,14 @@ Both the Windows installer and portable distributions now include signed executa
 
 ## Development
 
+### PySceneDetect 0.7.5 (TBD)
+
+#### CLI Changes
+
+ - [bugfix] The default `merge` filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly `min-scene-len` later [#645](https://github.com/Breakthrough/PySceneDetect/issues/645)
+ - [bugfix] `scenedetect version` no longer fails with an error when `mkvmerge` is on the `PATH` but cannot be run. It is now shown as `Not Installed` [#648](https://github.com/Breakthrough/PySceneDetect/issues/648)
+ - [bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut
+
 ### PySceneDetect 0.8 (TBD)
 
 Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.
