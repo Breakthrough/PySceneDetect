@@ -36,8 +36,10 @@ from scenedetect import (
 from scenedetect.output import (
     SceneMetadata,
     VideoMetadata,
+    _edl_timecode,
     _escape_ffmetadata,
     _open_output_file,
+    _parse_edl_start_timecode,
     is_ffmpeg_available,
     split_video_ffmpeg,
     write_scene_list,
@@ -683,15 +685,47 @@ def test_write_scene_list_edl_start_timecode_ff_bound_uses_nominal_rate():
 
 
 def test_write_scene_list_edl_non_standard_rate_uses_wall_clock(tmp_path: Path):
-    """Rates with no nominal frame count (here 12.5 fps) keep the wall-clock approximation."""
+    """Rates with no nominal frame count (here 12.5 fps) follow wall-clock seconds, with the frame
+    field counted from the first frame of each second (#647)."""
     scenes = _fake_scenes(Fraction(25, 2), [(0, 12), (12, 13), (13, 25)])
     output_path = tmp_path / "scenes.edl"
     write_scene_list_edl(output_path, scenes, start_timecode="00:00:01:00")
     content = output_path.read_text()
-    # The start timecode of one second is 12.5 frames, rounded to 12, shifting every event.
-    assert "001  AX V     C        00:00:00:12 00:00:01:11 00:00:00:12 00:00:01:11" in content
-    assert "002  AX V     C        00:00:01:11 00:00:02:00 00:00:01:11 00:00:02:00" in content
+    # One second at 12.5 fps starts at frame round(12.5) = 12, so the start timecode shifts every
+    # event by 12 frames. Second 2 starts at frame 25 and second 3 at frame round(37.5) = 38.
+    assert "001  AX V     C        00:00:01:00 00:00:01:12 00:00:01:00 00:00:01:12" in content
+    assert "002  AX V     C        00:00:01:12 00:00:02:00 00:00:01:12 00:00:02:00" in content
     assert "003  AX V     C        00:00:02:00 00:00:02:12 00:00:02:00 00:00:02:12" in content
+
+
+@pytest.mark.parametrize(
+    "fps",
+    [
+        # No nominal rate (#647).
+        Fraction(25, 2),
+        Fraction(59, 2),
+        Fraction(273, 10),
+        Fraction(24000, 1007),
+        12.5,
+        # Nominal rates (#593).
+        Fraction(24000, 1001),
+        Fraction(30000, 1001),
+        Fraction(24, 1),
+    ],
+)
+def test_edl_timecode_round_trips(fps: Fraction | float):
+    """Every EDL timecode parses back to the frame it was written for (#647)."""
+    for frame_num in range(5000):
+        timecode = _edl_timecode(FrameTimecode(frame_num, fps))
+        assert _parse_edl_start_timecode(timecode, fps) == frame_num, timecode
+
+
+@pytest.mark.parametrize(
+    "fps,frame_num", [(Fraction(25, 2), 45000), (Fraction(24000, 1007), 85799)]
+)
+def test_edl_timecode_non_standard_rate_does_not_drift(fps: Fraction, frame_num: int):
+    """One hour of frames is one hour of timecode at rates with no nominal rate (#647)."""
+    assert _edl_timecode(FrameTimecode(frame_num, fps)) == "01:00:00:00"
 
 
 def test_write_scene_list_ffmetadata(tmp_path: Path):
