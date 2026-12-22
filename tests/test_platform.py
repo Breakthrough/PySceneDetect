@@ -135,6 +135,8 @@ def test_version_info_reports_unusable_mkvmerge(monkeypatch):
 
     monkeypatch.setattr(subprocess, "check_output", raise_for_mkvmerge)
 
-    row = next(line for line in get_system_version_info().splitlines() if line.startswith("mkvmerge"))
+    row = next(
+        line for line in get_system_version_info().splitlines() if line.startswith("mkvmerge")
+    )
 
     assert row.split()[-2:] == ["Not", "Installed"]
