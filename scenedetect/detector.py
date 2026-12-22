@@ -201,24 +201,28 @@ class FlashFilter:
         assert frame_rate is not None and frame_rate >= 0
         assert self._last_above is not None
         min_length_met: bool = self._min_length_met(self._last_above, timecode)
-        # Ensure last frame is always advanced to the most recent one that was above the threshold.
-        if above_threshold:
-            self._last_above = timecode
         if self._merge_triggered:
-            # This frame was under the threshold, see if enough frames passed to disable the filter.
-            assert self._merge_start is not None
-            if (
-                min_length_met
-                and not above_threshold
-                and self._min_length_met(self._merge_start, self._last_above)
-            ):
+            if min_length_met:
+                # Enough frames passed since the last cut, so the merged group is over. Emit its
+                # last cut unless it is still too short. This must use `_last_above` before it is
+                # advanced, since this frame can be a new cut exactly `length` after the group.
+                assert self._merge_start is not None
                 self._merge_triggered = False
-                return [self._last_above]
+                cuts: list[FrameTimecode] = []
+                if self._min_length_met(self._merge_start, self._last_above):
+                    cuts.append(self._last_above)
+                if above_threshold:
+                    self._last_above = timecode
+                    cuts.append(timecode)
+                return cuts
             # Keep merging until enough frames pass below the threshold.
+            if above_threshold:
+                self._last_above = timecode
             return []
         # Wait for next frame above the threshold.
         if not above_threshold:
             return []
+        self._last_above = timecode
         # If we met the minimum length requirement, no merging is necessary.
         if min_length_met:
             # Only allow the merge filter once the first cut is emitted.
