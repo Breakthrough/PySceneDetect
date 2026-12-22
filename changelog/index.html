@@ -1119,6 +1119,13 @@
 </ul>
 <hr />
 <h2 id="development">Development</h2>
+<h3 id="pyscenedetect-075-tbd">PySceneDetect 0.7.5 (TBD)</h3>
+<h4 id="cli-changes_5">CLI Changes</h4>
+<ul>
+<li>[bugfix] The default <code>merge</code> filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly <code>min-scene-len</code> later <a href="https://github.com/Breakthrough/PySceneDetect/issues/645">#645</a></li>
+<li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run. It is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
+<li>[bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut</li>
+</ul>
 <h3 id="pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</h3>
 <p>Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.</p>
       </article>
@@ -1223,6 +1230,7 @@
           <li>
             <a href="#development">Development</a>
             <ul class="toc-sublist" role="list">
+              <li><a href="#pyscenedetect-075-tbd">PySceneDetect 0.7.5 (TBD)</a></li>
               <li><a href="#pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</a></li>
             </ul>
           </li>
