@@ -769,14 +769,16 @@ def test_flashfilter_keeps_cuts_on_microsecond_positions(fps: Fraction, mode: Fl
         ([100, 110, 580], 600, [100, 580]),
         ([100, 110, 140], 145, [100, 140]),
         ([100, 200, 210, 220, 230, 240, 400], 600, [100, 200, 240, 400]),
+        ([100, 200, 210, 220, 230, 240, 270], 600, [100, 200, 240, 270]),
+        ([100, 200, 210, 220, 230, 240, 270, 280], 600, [100, 200, 240, 270]),
         ([100, 400, 415], 600, [100, 400]),
         ([100, 110], 600, [100]),
     ],
 )
-def test_flashfilter_merge_disarms_after_short_group(
+def test_flashfilter_merge_ends_group(
     length: int | float, cuts: list[int], num_frames: int, expected: list[int]
 ):
-    """A merged group shorter than `length` must not leave the merge filter armed (#645)."""
+    """A merged group must end `length` after its last cut, without losing nearby cuts (#645)."""
     flash_filter = FlashFilter(mode=FlashFilter.Mode.MERGE, length=length)
     emitted = []
     for frame in range(num_frames):
