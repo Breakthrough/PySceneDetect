@@ -370,7 +370,8 @@ Add a row like this one (leave out `api` if it has no Python API):
 CLI_INDEX_PATH = "docs/cli_index.inc"
 
 ROOT_SEEALSO = (
-    "\n.. seealso:: **Config File:** :ref:`Configuration File <scenedetect_cli-config_file>` | "
+    "\n.. only:: not man\n\n"
+    "   .. seealso:: **Config File:** :ref:`Configuration File <scenedetect_cli-config_file>` | "
     "**Python API:** :doc:`api`\n\n"
 )
 
@@ -503,7 +504,7 @@ def generate_seealso(entry: Counterpart) -> StrGenerator:
     if entry.config:
         parts.append(f"**Config File:** {format_config(entry.config)}")
     if parts:
-        yield f"\n.. seealso:: {' | '.join(parts)}\n\n"
+        yield f"\n.. only:: not man\n\n   .. seealso:: {' | '.join(parts)}\n\n"
 
 
 def generate_global_option_table(options: dict[str, click.Parameter]) -> StrGenerator:

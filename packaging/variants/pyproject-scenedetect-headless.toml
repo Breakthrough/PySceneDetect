@@ -85,3 +85,6 @@ scenedetect = ["py.typed"]
 
 [tool.setuptools.dynamic]
 version = { attr = "scenedetect.__version__" }
+
+[tool.setuptools.data-files]
+"share/man/man1" = ["docs/scenedetect.1"]

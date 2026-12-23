@@ -240,3 +240,37 @@ If PySceneDetect cannot find `ffmpeg` or `mkvmerge`, use one of these approaches
 1. Add the folder containing `ffmpeg` or `mkvmerge` to your system `PATH` environment variable so it works from any terminal (recommended).
 2. Copy `ffmpeg` or `mkvmerge` into the same folder where `scenedetect` is installed (on Windows with `pip`, typically `C:\PythonXY\Scripts`) if you prefer not to edit `PATH`.
 3. Copy the executable into a folder already on `PATH` if neither of the above is possible.
+
+## Man Page and Shell Completion
+
+### Man page
+
+When PySceneDetect is installed with `pip` (inside a virtual environment) or `pipx`, the full CLI reference is also available as a man page:
+
+```bash
+man scenedetect
+```
+
+With `pip`, the page is found while the virtual environment is active. With `uv tool install`, `man` does not search uv's tool folder by default, so add it to `MANPATH`:
+
+```bash
+export MANPATH="$(uv tool dir)/scenedetect/share/man:$MANPATH"
+```
+
+### Shell completion
+
+`scenedetect` supports TAB completion of commands and options in bash, zsh and fish. To turn it on, add the line for your shell to its startup file, then open a new terminal:
+
+```bash
+# bash (~/.bashrc), requires bash 4.4 or newer
+eval "$(_SCENEDETECT_COMPLETE=bash_source scenedetect)"
+
+# zsh (~/.zshrc)
+eval "$(_SCENEDETECT_COMPLETE=zsh_source scenedetect)"
+```
+
+For fish, save the completion script once:
+
+```bash
+_SCENEDETECT_COMPLETE=fish_source scenedetect > ~/.config/fish/completions/scenedetect.fish
+```
