@@ -3,12 +3,6 @@
 
 ## PySceneDetect 0.7
 
-### PySceneDetect 0.7.5 (In Development)
-
-#### Packaging
-
- - [feature] Add a `scenedetect(1)` man page, generated from the CLI reference and installed to `share/man/man1` (works with pip and pipx; uv tool installs need `MANPATH` set, see the CLI docs) [#9](https://github.com/Breakthrough/PySceneDetect/issues/9)
-
 ### PySceneDetect 0.7.4 (December 5, 2026)
 
 PySceneDetect 0.7.4 adds chapter export via `save-chapters`, piped video input via `--stdin`, `StatsManager.to_dict()`, and PEP 561 `py.typed` typing support. It also fixes CLI validation and exit codes, config file encoding, the `detect-threshold` fade bias, extra spaces in `split-video` arguments, `save-images` frame margin and variable-resolution aspect ratio handling, `FrameTimecode.get_timecode()` truncation and negative time formatting, image sequence input with the default OpenCV backend, and inputs without a video stream. Windows distributions now use Python 3.14 and ship updated dependencies.
@@ -906,6 +900,12 @@ Both the Windows installer and portable distributions now include signed executa
 
 
 ## Development
+
+### PySceneDetect 0.7.5
+
+#### Packaging
+
+ - [feature] Add a `scenedetect(1)` man page, generated from the CLI reference and installed to `share/man/man1` (works with pip and pipx; uv tool installs need `MANPATH` set, see the CLI docs) [#9](https://github.com/Breakthrough/PySceneDetect/issues/9)
 
 ### PySceneDetect 0.8 (TBD)
 
