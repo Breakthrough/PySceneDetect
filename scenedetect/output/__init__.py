@@ -298,6 +298,7 @@ def write_scene_list_html(
         "Length (timecode)",
         "Length (seconds)",
     ]
+    scene_rows = []
     for i, (start, end) in enumerate(scene_list):
         duration = end - start
 
@@ -322,10 +323,10 @@ def write_scene_list_html(
                     SimpleTableCell(SimpleTableImage(image, width=image_width, height=image_height))
                 )
 
-        if i == 0:
-            scene_table = SimpleTable(rows=[row], header_row=header_row, css_class=css_class)
-        else:
-            scene_table.add_row(row=row)
+        scene_rows.append(row)
+
+    # The table is built after the loop so it is still written when there are no scenes.
+    scene_table = SimpleTable(rows=scene_rows, header_row=header_row, css_class=css_class)
 
     # Write html file
     page = HTMLPage()

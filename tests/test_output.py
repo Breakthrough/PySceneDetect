@@ -45,6 +45,7 @@ from scenedetect.output import (
     write_scene_list_fcp7,
     write_scene_list_fcpx,
     write_scene_list_ffmetadata,
+    write_scene_list_html,
     write_scene_list_otio,
 )
 from scenedetect.video_stream import VideoStream
@@ -712,6 +713,27 @@ def test_write_scene_list_ffmetadata_empty_scene_list(tmp_path: Path):
     output_path = tmp_path / "chapters.txt"
     write_scene_list_ffmetadata(output_path, [])
     assert output_path.read_text() == ";FFMETADATA1\n"
+
+
+def test_write_scene_list_html_empty_scene_list(tmp_path: Path):
+    """An empty scene list still writes the HTML page, with a header row and no scene rows."""
+    output_path = tmp_path / "scenes.html"
+    write_scene_list_html(str(output_path), [])
+    text = output_path.read_text(encoding="utf-8")
+    assert "Timecode List:" in text
+    assert "<th>Scene Number</th>" in text
+    assert "<td>" not in text.split("Scene Number")[1]
+
+
+def test_write_scene_list_html_scene_rows(tmp_path: Path):
+    """Each scene is written as one row after the header row."""
+    scenes = _fake_scenes(_FPS_CFR, [(0, 30), (30, 60)])
+    output_path = tmp_path / "scenes.html"
+    write_scene_list_html(str(output_path), scenes)
+    text = output_path.read_text(encoding="utf-8")
+    scene_table = text.split("Scene Number")[1]
+    assert scene_table.count("<tr>") == len(scenes)
+    assert "<td>00:00:01.000</td>" in scene_table
 
 
 @pytest.mark.parametrize("target_kind", _OUTPUT_TARGET_KINDS)
