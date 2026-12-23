@@ -374,13 +374,11 @@ def _edl_timecode(timecode: FrameTimecode) -> str:
         frames_part = frames % nominal_rate
         total_seconds = frames // nominal_rate
     else:
-        # Largest second whose first frame is at or before `frames`. Rounding can put that frame
-        # on either side of `frames // frame_rate`, so adjust the estimate both ways.
+        # Largest second whose first frame is at or before `frames`. The next second's first frame
+        # can round down onto `frames`, so step past `frames // frame_rate` when it does.
         total_seconds = int(frames // frame_rate)
         while _edl_second_start_frame(total_seconds + 1, frame_rate) <= frames:
             total_seconds += 1
-        while total_seconds > 0 and _edl_second_start_frame(total_seconds, frame_rate) > frames:
-            total_seconds -= 1
         frames_part = frames - _edl_second_start_frame(total_seconds, frame_rate)
     hours, minutes, seconds = (
         total_seconds // 3600,
