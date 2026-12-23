@@ -353,32 +353,39 @@ def _edl_nominal_rate(frame_rate: Fraction | float) -> int | None:
     return None
 
 
+def _edl_second_start_frame(second: int, frame_rate: Fraction | float) -> int:
+    """First frame of timecode second `second` at a rate with no nominal rate."""
+    return round(second * float(frame_rate))
+
+
 def _edl_timecode(timecode: FrameTimecode) -> str:
     """Format `timecode` as non-drop-frame ``HH:MM:SS:FF`` for a CMX 3600 EDL entry.
 
     Non-drop-frame timecode counts frames at the nominal rate: a timecode second is 24 frames at
     23.976 fps and 30 frames at 29.97 fps, so the timecode runs slightly behind wall-clock time
     (about 3.6 seconds per hour). Rates that are neither whole numbers nor ``N * 1000/1001`` have
-    no nominal rate; for those, the timecode is derived from wall-clock seconds instead.
+    no nominal rate; for those, ``HH:MM:SS`` follows wall-clock seconds and ``FF`` counts frames
+    from the first frame of that second, matching :func:`_parse_edl_start_timecode`.
     """
     frame_rate = timecode.frame_rate
     assert frame_rate is not None
+    frames = timecode.frame_num
     nominal_rate = _edl_nominal_rate(frame_rate)
     if nominal_rate is not None:
-        frames = timecode.frame_num
         frames_part = frames % nominal_rate
         total_seconds = frames // nominal_rate
-        hours, minutes, seconds = (
-            total_seconds // 3600,
-            (total_seconds // 60) % 60,
-            total_seconds % 60,
-        )
     else:
-        wall_seconds = timecode.seconds
-        hours = int(wall_seconds // 3600)
-        minutes = int((wall_seconds % 3600) // 60)
-        seconds = int(wall_seconds % 60)
-        frames_part = int((wall_seconds * frame_rate) % frame_rate)
+        # Largest second whose first frame is at or before `frames`. The next second's first frame
+        # can round down onto `frames`, so step past `frames // frame_rate` when it does.
+        total_seconds = int(frames // frame_rate)
+        while _edl_second_start_frame(total_seconds + 1, frame_rate) <= frames:
+            total_seconds += 1
+        frames_part = frames - _edl_second_start_frame(total_seconds, frame_rate)
+    hours, minutes, seconds = (
+        total_seconds // 3600,
+        (total_seconds // 60) % 60,
+        total_seconds % 60,
+    )
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}:{frames_part:02d}"
 
 
@@ -412,7 +419,7 @@ def _parse_edl_start_timecode(value: str, frame_rate: Fraction | float) -> int:
     total_seconds = hours * 3600 + minutes * 60 + seconds
     if nominal_rate is not None:
         return total_seconds * nominal_rate + frames
-    return round(total_seconds * float(frame_rate)) + frames
+    return _edl_second_start_frame(total_seconds, frame_rate) + frames
 
 
 @_open_output_file("EDL")
@@ -437,7 +444,7 @@ def write_scene_list_edl(
 
     Timecodes are written as non-drop-frame (``FCM: NON-DROP FRAME``), counting frames at the
     nominal rate: 24 per timecode second at 23.976 fps, 30 at 29.97 fps, and so on. Rates with no
-    nominal rate (e.g. the average rate of a VFR source) are approximated from wall-clock seconds.
+    nominal rate (e.g. the average rate of a VFR source) follow wall-clock seconds.
     """
     # `_open_output_file` replaces filesystem paths with writable text streams.
     assert isinstance(output_path, _SupportsWrite)
