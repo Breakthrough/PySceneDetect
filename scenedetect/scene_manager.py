@@ -81,7 +81,6 @@ import threading
 import typing as ty
 import warnings
 
-import cv2
 import numpy as np
 
 from scenedetect.common import (
@@ -93,9 +92,6 @@ from scenedetect.common import (
     TimecodeLike,
 )
 from scenedetect.detector import SceneDetector
-
-# TODO(v0.8): Remove the import * below, for backwards compatibility with v0.6 only.
-from scenedetect.output import *  # noqa: F403
 from scenedetect.platform import tqdm
 from scenedetect.stats_manager import StatsManager
 from scenedetect.video_stream import VideoStream
@@ -116,6 +112,18 @@ MAX_FRAME_SIZE_ERRORS: int = 16
 
 PROGRESS_BAR_DESCRIPTION = "  Detected: %d | Progress"
 """Template to use for progress bar."""
+
+
+# TODO(v0.8): Remove, for backwards compatibility with v0.6 only. Public names of
+# `scenedetect.output` (e.g. `save_images`) used to be star-imported here; they are now resolved
+# on first use so that importing this module does not require OpenCV.
+def __getattr__(name: str) -> ty.Any:
+    if not name.startswith("_"):
+        import scenedetect.output
+
+        if hasattr(scenedetect.output, name):
+            return getattr(scenedetect.output, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def compute_downscale_factor(frame_width: int, effective_width: int = DEFAULT_MIN_WIDTH) -> float:
@@ -631,6 +639,9 @@ class SceneManager:
         out_queue: queue.Queue,
     ):
         try:
+            if downscale_factor > 1.0:
+                # Imported here so this module can be loaded without OpenCV.
+                import cv2
             while not self._stop.is_set():
                 frame_im = None
                 # We don't do any kind of locking here since the worst-case of this being wrong
