@@ -2059,18 +2059,25 @@ def test_cli_save_fcp_fcp7(tmp_path: Path):
     assert root.attrib["version"] == "5"
 
     # NTSC flag is True for the 23.976 test video.
-    ntsc = root.find("project/sequence/rate/ntsc")
+    ntsc = root.find("project/children/sequence/rate/ntsc")
     assert ntsc is not None and ntsc.text == "True"
 
     # samplecharacteristics carry width/height so Premiere/DaVinci can ingest.
-    width = root.find("project/sequence/media/video/format/samplecharacteristics/width")
-    height = root.find("project/sequence/media/video/format/samplecharacteristics/height")
+    width = root.find("project/children/sequence/media/video/format/samplecharacteristics/width")
+    height = root.find("project/children/sequence/media/video/format/samplecharacteristics/height")
     assert width is not None and width.text == "1280"
     assert height is not None and height.text == "544"
 
     # Two clipitems produced; first carries the full <file> block, rest reference it by id.
-    clipitems = root.findall("project/sequence/media/video/track/clipitem")
+    clipitems = root.findall("project/children/sequence/media/video/track/clipitem")
     assert len(clipitems) == 2
+
+    # `time -s 2s -d 4s` starts detection at 2s (#656): the first clip must still begin at the
+    # start of the sequence while its source in-point addresses 2s of the media.
+    first_start = clipitems[0].find("start")
+    first_in = clipitems[0].find("in")
+    assert first_start is not None and first_start.text == "0"
+    assert first_in is not None and first_in.text == str(round(2.0 * 24000 / 1001))
 
     first_file = clipitems[0].find("file")
     assert first_file is not None
