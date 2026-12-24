@@ -1007,10 +1007,10 @@ def test_write_scene_list_fcp7(tmp_path: Path):
     assert root.tag == "xmeml"
     assert root.attrib["version"] == "5"
 
-    ntsc = root.find("project/sequence/rate/ntsc")
+    ntsc = root.find("project/children/sequence/rate/ntsc")
     assert ntsc is not None and ntsc.text == "True"
 
-    clipitems = root.findall("project/sequence/media/video/track/clipitem")
+    clipitems = root.findall("project/children/sequence/media/video/track/clipitem")
     assert len(clipitems) == 2
     # First clipitem carries the full <file> declaration; later ones reference it by id.
     first_file = clipitems[0].find("file")
@@ -1036,8 +1036,126 @@ def test_write_scene_list_fcp7_cfr_sets_ntsc_false(tmp_path: Path):
         frame_size=(640, 360),
     )
     root = ElementTree.parse(output_path).getroot()
-    ntsc = root.find("project/sequence/rate/ntsc")
+    ntsc = root.find("project/children/sequence/rate/ntsc")
     assert ntsc is not None and ntsc.text == "False"
+
+
+def test_write_scene_list_fcp7_wraps_sequence_in_children(tmp_path: Path):
+    """The `<sequence>` must be wrapped in `<children>` for Premiere Pro to import the file.
+
+    A `<sequence>` placed directly under `<project>` makes Premiere fail the import with an
+    empty error and create no sequence (#656).
+    """
+    scenes = _fake_scenes(_FPS_NTSC, [(0, 48), (48, 96)])
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcp7(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "source.mp4",
+        frame_rate=_FPS_NTSC,
+        frame_size=(1920, 1080),
+    )
+    root = ElementTree.parse(output_path).getroot()
+    project = root.find("project")
+    assert project is not None
+    # No child of <project> other than <name> and <children>.
+    assert [child.tag for child in project] == ["name", "children"]
+    # <children> contains exactly the <sequence>.
+    children = project.find("children")
+    assert children is not None
+    assert [child.tag for child in children] == ["sequence"]
+    assert project.find("sequence") is None
+
+
+def test_write_scene_list_fcp7_starts_timeline_at_zero_when_detection_is_offset(tmp_path: Path):
+    """A scene list that starts after frame 0 must still place the first clip at 0 (#656).
+
+    `time -s 10s -e 30s` hands the exporter scenes starting at 10s; each clipitem's `start`/`in`
+    must be relative to the first scene so the sequence has no leading gap.
+    """
+    fps = Fraction(24000, 1001)
+    # Scenes spanning 10s-30s are detected frames 240..720, as produced by `time -s 10s -e 30s`.
+    scenes = _fake_scenes(fps, [(240, 480), (480, 720)])
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcp7(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "source.mp4",
+        frame_rate=fps,
+        frame_size=(1920, 1080),
+    )
+    root = ElementTree.parse(output_path).getroot()
+    clipitems = root.findall("project/children/sequence/media/video/track/clipitem")
+    assert len(clipitems) == 2
+
+    def ints(clip: ElementTree.Element) -> dict[str, int]:
+        return {
+            tag: int(clip.findtext(tag, "0")) for tag in ("start", "end", "in", "out", "duration")
+        }
+
+    first, second = (ints(clip) for clip in clipitems)
+    # The first clip begins at the timeline origin (no 10s gap), not at frame 240.
+    assert first["start"] == 0
+    assert first["end"] == 240
+    # The second clip immediately follows the first.
+    assert second["start"] == first["end"]
+    assert second["end"] == 480
+    # Source in/out points still address the 10s-30s span of the source media.
+    assert first["in"] == 240
+    assert first["out"] == 480
+    assert second["in"] == 480
+    assert second["out"] == 720
+    # Total sequence duration covers only the detected span (20s), not the 30s offset.
+    sequence_duration = int(root.findtext("project/children/sequence/duration", "0"))
+    assert sequence_duration == second["end"]
+
+
+def test_write_scene_list_fcp7_non_standard_rate_uses_consistent_frame_rate(tmp_path: Path):
+    """Frame numbers must use the rate declared in `<rate>`, or cuts drift past the media (#656).
+
+    At a non-standard rate such as `goldeneye-vfr.mp4`'s ~16.438 fps average, xmeml can only
+    declare a rounded `16` fps rate. Frame numbers computed from the real 16.438 fps are
+    interpreted by the NLE at the declared rate, placing the last clip past the source's end.
+    """
+    fps = Fraction(16438, 1000)
+    source_frames = 1968  # ~119.7s at 16.438 fps
+    scenes = _fake_scenes(fps, [(0, 1000), (1000, source_frames)])
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcp7(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "source.mp4",
+        frame_rate=fps,
+        frame_size=(1920, 1080),
+        source_duration=FrameTimecode(source_frames, fps=fps),
+    )
+    root = ElementTree.parse(output_path).getroot()
+
+    timebase = int(root.findtext("project/children/sequence/rate/timebase", "0"))
+    ntsc = root.findtext("project/children/sequence/rate/ntsc")
+    assert timebase == 16
+    # A VFR average is not NTSC; only N * 1000/1001 rates set ntsc=True.
+    assert ntsc == "False"
+    declared_fps = Fraction(timebase, 1)
+
+    clipitems = root.findall("project/children/sequence/media/video/track/clipitem")
+    assert len(clipitems) == 2
+    last_clip = clipitems[-1]
+    last_start = int(last_clip.findtext("start", "0"))
+    last_end = int(last_clip.findtext("end", "0"))
+    # At the declared 16 fps, the last clip starts and ends at the scene's true wall-clock
+    # position (~60.8s and ~119.7s), not at 1968 / 16 fps = 123.0s past the end of the source.
+    for frame, expected_seconds in (
+        (last_start, scenes[-1][0].seconds),
+        (last_end, scenes[-1][1].seconds),
+    ):
+        assert abs(Fraction(frame, 1) / declared_fps - Fraction(expected_seconds)) <= Fraction(
+            1, declared_fps
+        )
+    # The source file duration is expressed in the same declared rate, so it does not end
+    # before the last clip does.
+    file_duration = int(clipitems[0].findtext("file/duration", "0"))
+    assert file_duration >= last_end
 
 
 @pytest.mark.parametrize("target_kind", _OUTPUT_TARGET_KINDS)

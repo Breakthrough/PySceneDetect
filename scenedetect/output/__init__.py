@@ -649,6 +649,22 @@ def write_scene_list_fcpx(
     output_file.write(pretty_xml)
 
 
+def _fcp7_declared_rate(frame_rate: Fraction) -> tuple[int, str, Fraction]:
+    """Round `frame_rate` to the rate declared by xmeml ``<rate>`` elements.
+
+    xmeml can only express a frame rate as an integer ``<timebase>`` with an ``<ntsc>`` flag
+    (which multiplies it by 1000/1001). Only NTSC-style ``N * 1000/1001`` rates set ``ntsc``;
+    any other rate, such as the average rate of a VFR source, is rounded to a whole-number
+    ``<timebase>``. Returns the ``<timebase>``, the ``<ntsc>`` text (``"True"`` or ``"False"``),
+    and the exact declared rate in frames/sec.
+    """
+    canonical = framerate_to_fraction(float(frame_rate))
+    if canonical.denominator == 1001 and canonical.numerator % 1000 == 0:
+        return canonical.numerator // 1000, "True", canonical
+    timebase = max(1, round(float(frame_rate)))
+    return timebase, "False", Fraction(timebase, 1)
+
+
 @_open_output_file("FCP")
 def write_scene_list_fcp7(
     output_path: StrPath | BytePath | ty.TextIO,
@@ -689,21 +705,25 @@ def write_scene_list_fcp7(
     root = ElementTree.Element("xmeml", version="5")
     project = ElementTree.SubElement(root, "project")
     ElementTree.SubElement(project, "name").text = video_name
-    sequence = ElementTree.SubElement(project, "sequence")
+    # Premiere Pro requires `<sequence>` to be inside `<children>` at the project level; a
+    # sequence directly under `<project>` fails to import with an empty error.
+    project_children = ElementTree.SubElement(project, "children")
+    sequence = ElementTree.SubElement(project_children, "sequence")
     ElementTree.SubElement(sequence, "name").text = video_name
 
-    fps = float(frame_rate)
-    ntsc = "True" if frame_rate.denominator != 1 else "False"
-    duration = scene_list[-1][1] - scene_list[0][0]
-    ElementTree.SubElement(sequence, "duration").text = str(round(duration.seconds * fps))
+    timebase, ntsc, declared_rate = _fcp7_declared_rate(frame_rate)
+    declared_fps = float(declared_rate)
+    first_start = scene_list[0][0]
+    duration = scene_list[-1][1] - first_start
+    ElementTree.SubElement(sequence, "duration").text = str(round(duration.seconds * declared_fps))
 
     rate = ElementTree.SubElement(sequence, "rate")
-    ElementTree.SubElement(rate, "timebase").text = str(round(fps))
+    ElementTree.SubElement(rate, "timebase").text = str(timebase)
     ElementTree.SubElement(rate, "ntsc").text = ntsc
 
     timecode = ElementTree.SubElement(sequence, "timecode")
     tc_rate = ElementTree.SubElement(timecode, "rate")
-    ElementTree.SubElement(tc_rate, "timebase").text = str(round(fps))
+    ElementTree.SubElement(tc_rate, "timebase").text = str(timebase)
     ElementTree.SubElement(tc_rate, "ntsc").text = ntsc
     ElementTree.SubElement(timecode, "frame").text = "0"
     ElementTree.SubElement(timecode, "displayformat").text = "NDF"
@@ -718,12 +738,10 @@ def write_scene_list_fcp7(
     track = ElementTree.SubElement(video, "track")
 
     path_uri = video_path.absolute().as_uri()
-    source_duration_frames = str(
-        round(
-            (source_duration.seconds if source_duration is not None else scene_list[-1][1].seconds)
-            * fps
-        )
+    source_duration_seconds = (
+        source_duration.seconds if source_duration is not None else scene_list[-1][1].seconds
     )
+    source_duration_frames = str(round(source_duration_seconds * declared_fps))
     FILE_ID = "file1"
 
     for i, (start, end) in enumerate(scene_list):
@@ -732,13 +750,19 @@ def write_scene_list_fcp7(
         ElementTree.SubElement(clip, "enabled").text = "TRUE"
         ElementTree.SubElement(clip, "duration").text = source_duration_frames
         clip_rate = ElementTree.SubElement(clip, "rate")
-        ElementTree.SubElement(clip_rate, "timebase").text = str(round(fps))
+        ElementTree.SubElement(clip_rate, "timebase").text = str(timebase)
         ElementTree.SubElement(clip_rate, "ntsc").text = ntsc
-        # Frame numbers relative to the declared <timebase> fps, computed from PTS seconds.
-        ElementTree.SubElement(clip, "start").text = str(round(start.seconds * fps))
-        ElementTree.SubElement(clip, "end").text = str(round(end.seconds * fps))
-        ElementTree.SubElement(clip, "in").text = str(round(start.seconds * fps))
-        ElementTree.SubElement(clip, "out").text = str(round(end.seconds * fps))
+        # Timeline positions are relative to the first scene, so a scene list that does not
+        # begin at frame 0 still starts at the beginning of the sequence. Source in/out points
+        # remain relative to the start of the source media.
+        clip_start = round((start - first_start).seconds * declared_fps)
+        clip_end = round((end - first_start).seconds * declared_fps)
+        clip_in = round(start.seconds * declared_fps)
+        clip_out = round(end.seconds * declared_fps)
+        ElementTree.SubElement(clip, "start").text = str(clip_start)
+        ElementTree.SubElement(clip, "end").text = str(clip_end)
+        ElementTree.SubElement(clip, "in").text = str(clip_in)
+        ElementTree.SubElement(clip, "out").text = str(clip_out)
 
         # xmeml allows a single full `<file>` declaration reused via `<file id="...">` on
         # subsequent clipitems. Emit full details on the first, then self-close on the rest.
@@ -748,7 +772,7 @@ def write_scene_list_fcp7(
             ElementTree.SubElement(file_ref, "pathurl").text = path_uri
             ElementTree.SubElement(file_ref, "duration").text = source_duration_frames
             file_rate = ElementTree.SubElement(file_ref, "rate")
-            ElementTree.SubElement(file_rate, "timebase").text = str(round(fps))
+            ElementTree.SubElement(file_rate, "timebase").text = str(timebase)
             ElementTree.SubElement(file_rate, "ntsc").text = ntsc
             media_ref = ElementTree.SubElement(file_ref, "media")
             video_ref = ElementTree.SubElement(media_ref, "video")
