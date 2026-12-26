@@ -956,6 +956,69 @@ def test_write_scene_list_fcpx(tmp_path: Path):
             assert clip.attrib[attr].endswith("s")
 
 
+def test_write_scene_list_fcpx_source_duration_and_offsets(tmp_path: Path):
+    """Asset duration uses source_duration, clip offsets start at 0s, and sequence matches spine."""
+    fps = Fraction(30000, 1001)
+    scenes = _fake_scenes(fps, [(60, 120), (120, 180)])
+    source_duration = FrameTimecode(720, fps=fps)
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcpx(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "testvideo.mp4",
+        frame_rate=fps,
+        frame_size=(1280, 720),
+        source_duration=source_duration,
+    )
+
+    root = ElementTree.parse(output_path).getroot()
+    asset = root.find("resources/asset")
+    assert asset is not None
+    # 720 frames at 30000/1001 fps = 24.024s = 3003/125s.
+    assert asset.attrib["duration"] == "3003/125s"
+
+    sequence = root.find("library/event/project/sequence")
+    assert sequence is not None
+    # Spine spans 120 frames = 4.004s = 1001/250s.
+    assert sequence.attrib["duration"] == "1001/250s"
+
+    clips = root.findall("library/event/project/sequence/spine/asset-clip")
+    assert [(c.attrib["offset"], c.attrib["start"], c.attrib["duration"]) for c in clips] == [
+        ("0s", "1001/500s", "1001/500s"),
+        ("1001/500s", "1001/250s", "1001/500s"),
+    ]
+
+
+def test_write_scene_list_fcpx_source_duration_fallback_and_non_contiguous(tmp_path: Path):
+    """Without source_duration, asset covers the last scene end; spine offsets pack clips."""
+    scenes = _fake_scenes(_FPS_NTSC, [(48, 96), (144, 192)])
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcpx(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "fake_video.mp4",
+        frame_rate=_FPS_NTSC,
+        frame_size=(1280, 544),
+    )
+
+    root = ElementTree.parse(output_path).getroot()
+    asset = root.find("resources/asset")
+    assert asset is not None
+    # Last scene ends at frame 192 = 192 * 1001/24000s = 1001/125s.
+    assert asset.attrib["duration"] == "1001/125s"
+
+    sequence = root.find("library/event/project/sequence")
+    assert sequence is not None
+    # Spine contains two 48-frame clips = 96 * 1001/24000s = 1001/250s.
+    assert sequence.attrib["duration"] == "1001/250s"
+
+    clips = root.findall("library/event/project/sequence/spine/asset-clip")
+    assert [(c.attrib["offset"], c.attrib["start"], c.attrib["duration"]) for c in clips] == [
+        ("0s", "1001/500s", "1001/500s"),
+        ("1001/500s", "3003/500s", "1001/500s"),
+    ]
+
+
 def test_write_scene_list_fcpx_video_name_defaults_to_path_stem(tmp_path: Path):
     """Omitting `video_name` falls back to the stem of `video_path`."""
     scenes = _fake_scenes(_FPS_NTSC, [(0, 24)])
