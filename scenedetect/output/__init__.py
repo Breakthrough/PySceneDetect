@@ -556,6 +556,7 @@ def write_scene_list_fcpx(
     frame_rate: Fraction,
     frame_size: tuple[int, int],
     video_name: str | None = None,
+    source_duration: FrameTimecode | None = None,
 ):
     """Writes the given list of scenes to `output_path` in Final Cut Pro X XML format (FCPXML 1.9).
 
@@ -572,6 +573,9 @@ def write_scene_list_fcpx(
         frame_size: Source resolution as a ``(width, height)`` tuple in pixels.
         video_name: Display name used for the asset, project, and event. Defaults to the stem
             of `video_path`.
+        source_duration: Total duration of the source media, written to ``<asset duration>`` so
+            NLEs can resolve clip ranges up to the end of the file. If None, falls back to the
+            last scene's end time.
     """
     assert scene_list
     # `_open_output_file` replaces filesystem paths with writable text streams.
@@ -587,9 +591,13 @@ def write_scene_list_fcpx(
     width, height = frame_size
     frame_duration = _rational_seconds(Fraction(frame_rate.denominator, frame_rate.numerator))
     src_uri = video_path.absolute().as_uri()
-    total_duration = _rational_seconds(
-        _frame_timecode_seconds(scene_list[-1][1] - scene_list[0][0])
+    asset_duration = _rational_seconds(
+        _frame_timecode_seconds(
+            source_duration if source_duration is not None else scene_list[-1][1]
+        )
     )
+    clip_durations = [_frame_timecode_seconds(end - start) for start, end in scene_list]
+    sequence_duration = _rational_seconds(sum(clip_durations, Fraction(0)))
 
     root = ElementTree.Element("fcpxml", version="1.9")
     resources = ElementTree.SubElement(root, "resources")
@@ -611,7 +619,7 @@ def write_scene_list_fcpx(
         id=ASSET_ID,
         name=video_name,
         start="0s",
-        duration=total_duration,
+        duration=asset_duration,
         hasVideo="1",
         format=FORMAT_ID,
     )
@@ -624,24 +632,26 @@ def write_scene_list_fcpx(
         project,
         "sequence",
         format=FORMAT_ID,
-        duration=total_duration,
+        duration=sequence_duration,
         tcStart="0s",
         tcFormat="NDF",
     )
     spine = ElementTree.SubElement(sequence, "spine")
 
-    for i, (start, end) in enumerate(scene_list):
-        scene_start = _rational_seconds(_frame_timecode_seconds(start))
-        scene_duration = _rational_seconds(_frame_timecode_seconds(end - start))
+    timeline_offset = Fraction(0)
+    for i, ((start, _end), clip_duration) in enumerate(
+        zip(scene_list, clip_durations, strict=True)
+    ):
         ElementTree.SubElement(
             spine,
             "asset-clip",
             name=f"Shot {i + 1}",
             ref=ASSET_ID,
-            offset=scene_start,
-            start=scene_start,
-            duration=scene_duration,
+            offset=_rational_seconds(timeline_offset),
+            start=_rational_seconds(_frame_timecode_seconds(start)),
+            duration=_rational_seconds(clip_duration),
         )
+        timeline_offset += clip_duration
 
     pretty_xml = minidom.parseString(ElementTree.tostring(root, encoding="unicode")).toprettyxml(
         indent="  "

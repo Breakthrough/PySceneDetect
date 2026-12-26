@@ -2029,6 +2029,53 @@ def test_cli_save_fcp_fcpx(tmp_path: Path):
             assert clip.attrib[attr].endswith("s")
 
 
+def test_cli_save_fcp_fcpx_subrange_uses_source_duration_and_timeline_offsets(tmp_path: Path):
+    """Test `save-fcp --format fcpx` over a sub-range emits full source asset duration."""
+    from xml.etree import ElementTree
+
+    video = tmp_path / "subrange.avi"
+    writer = cv2.VideoWriter(str(video), cv2.VideoWriter.fourcc(*"MJPG"), 25.0, (64, 48))
+    # 6 seconds at 25 fps (150 frames), with a hard cut at 2s (frame 50).
+    for i in range(150):
+        level = 0 if i < 50 else 200
+        writer.write(np.full((48, 64, 3), level, dtype=np.uint8))
+    writer.release()
+
+    exit_code, _ = invoke_cli(
+        [
+            "-i",
+            str(video),
+            "-o",
+            str(tmp_path),
+            "time",
+            "-s",
+            "1s",
+            "-e",
+            "4s",
+            "detect-content",
+            "save-fcp",
+            "--format",
+            "fcpx",
+        ]
+    )
+    assert exit_code == 0
+    root = ElementTree.parse(tmp_path / "subrange.xml").getroot()
+
+    asset = root.find("resources/asset")
+    assert asset is not None
+    assert asset.attrib["duration"] == "6s"
+
+    sequence = root.find("library/event/project/sequence")
+    assert sequence is not None
+    assert sequence.attrib["duration"] == "3s"
+
+    clips = root.findall("library/event/project/sequence/spine/asset-clip")
+    assert [(c.attrib["offset"], c.attrib["start"], c.attrib["duration"]) for c in clips] == [
+        ("0s", "1s", "1s"),
+        ("1s", "2s", "2s"),
+    ]
+
+
 def test_cli_save_fcp_fcp7(tmp_path: Path):
     """Test `save-fcp --format fcp7` produces a valid FCP7 xmeml file."""
     from xml.etree import ElementTree
