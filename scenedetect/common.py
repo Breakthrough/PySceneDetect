@@ -565,7 +565,7 @@ class FrameTimecode:
             if not (hrs >= 0 and mins >= 0 and secs >= 0 and mins < 60 and secs < 60):
                 raise ValueError("Invalid timecode range (values outside allowed range).")
             secs += (hrs * 60 * 60) + (mins * 60)
-            return secs
+            return float(secs)
         # Try to parse the number as seconds in the format 1234.5 or 1234s
         if input.endswith("s"):
             input = input[:-1]
