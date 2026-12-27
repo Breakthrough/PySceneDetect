@@ -574,8 +574,8 @@ def write_scene_list_fcpx(
         video_name: Display name used for the asset, project, and event. Defaults to the stem
             of `video_path`.
         source_duration: Total duration of the source media, written to ``<asset duration>`` so
-            NLEs can resolve clip ranges up to the end of the file. If None, falls back to the
-            last scene's end time.
+            NLEs can resolve clip ranges up to the end of the file. If None or shorter than the
+            last scene's end time, falls back to the last scene's end time.
     """
     assert scene_list
     # `_open_output_file` replaces filesystem paths with writable text streams.
@@ -591,11 +591,11 @@ def write_scene_list_fcpx(
     width, height = frame_size
     frame_duration = _rational_seconds(Fraction(frame_rate.denominator, frame_rate.numerator))
     src_uri = video_path.absolute().as_uri()
-    asset_duration = _rational_seconds(
-        _frame_timecode_seconds(
-            source_duration if source_duration is not None else scene_list[-1][1]
-        )
-    )
+    asset_end = _frame_timecode_seconds(scene_list[-1][1])
+    if source_duration is not None:
+        # The duration can be zero or too short if the video metadata is missing or wrong.
+        asset_end = max(asset_end, _frame_timecode_seconds(source_duration))
+    asset_duration = _rational_seconds(asset_end)
     clip_durations = [_frame_timecode_seconds(end - start) for start, end in scene_list]
     sequence_duration = _rational_seconds(sum(clip_durations, Fraction(0)))
 

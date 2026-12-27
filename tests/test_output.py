@@ -989,8 +989,11 @@ def test_write_scene_list_fcpx_source_duration_and_offsets(tmp_path: Path):
     ]
 
 
-def test_write_scene_list_fcpx_source_duration_fallback_and_non_contiguous(tmp_path: Path):
-    """Without source_duration, asset covers the last scene end; spine offsets pack clips."""
+@pytest.mark.parametrize("source_frames", [None, 0, 100])
+def test_write_scene_list_fcpx_source_duration_fallback_and_non_contiguous(
+    tmp_path: Path, source_frames: int | None
+):
+    """Without a usable source_duration, asset covers the last scene end; spine offsets pack clips."""
     scenes = _fake_scenes(_FPS_NTSC, [(48, 96), (144, 192)])
     output_path = tmp_path / "scenes.xml"
     write_scene_list_fcpx(
@@ -999,6 +1002,9 @@ def test_write_scene_list_fcpx_source_duration_fallback_and_non_contiguous(tmp_p
         video_path=tmp_path / "fake_video.mp4",
         frame_rate=_FPS_NTSC,
         frame_size=(1280, 544),
+        source_duration=(
+            None if source_frames is None else FrameTimecode(source_frames, fps=_FPS_NTSC)
+        ),
     )
 
     root = ElementTree.parse(output_path).getroot()
