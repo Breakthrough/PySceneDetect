@@ -36,10 +36,17 @@ runs:
         attempts=4
         for attempt in $(seq 1 $attempts); do
           echo "apt-get attempt $attempt"
-          if sudo apt-get update && sudo apt-get install -y ffmpeg; then
+          # apt-get does not stop when a mirror is slow or silent. Thus, each network
+          # call has a limit of 2 minutes. The full step usually takes less than 1 minute.
+          # The next attempt continues the incomplete downloads.
+          if sudo timeout 120 apt-get update \
+              && sudo timeout 120 apt-get install -y --download-only ffmpeg \
+              && sudo apt-get install -y ffmpeg; then
             exit 0
           fi
           if [ "$attempt" -lt "$attempts" ]; then
+            # Use the first mirror last in the next attempt.
+            sudo sed -i 's/priority:1$/priority:4/' /etc/apt/apt-mirrors.txt || true
             delay=$(( 15 * (1 << (attempt - 1)) + RANDOM % 6 ))
             echo "install failed; sleeping ${delay}s before retry"
             sleep "$delay"
