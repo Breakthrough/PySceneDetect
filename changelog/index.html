@@ -264,6 +264,8 @@
 <li>[bugfix] <code>load-scenes</code> no longer loses all scenes after the first if the video file does not contain its duration, e.g. if ffmpeg wrote it to a pipe</li>
 <li>[bugfix] <code>split-video --expand</code> no longer makes the last clip empty if the video file does not contain its duration</li>
 <li>[bugfix] Invalid values for <code>save-images --frame-margin</code> and <code>save-edl --start-timecode</code> now give a usage error before detection starts, instead of a traceback after it</li>
+<li>[bugfix] The <code>high-quality</code>, <code>rate-factor</code> and <code>preset</code> settings in the <code>[split-video]</code> section of a config file are no longer ignored, and <code>copy</code> and <code>mkvmerge</code> no longer give a usage error</li>
+<li>[bugfix] <code>split-video --rate-factor 0</code> (lossless) is no longer ignored</li>
 </ul>
 <h4 id="api-changes">API Changes</h4>
 <ul>
