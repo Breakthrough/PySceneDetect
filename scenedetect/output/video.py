@@ -229,7 +229,7 @@ def split_video_mkvmerge(
         input_video_path,
     ]
     total_frames = scene_list[-1][1].frame_num - scene_list[0][0].frame_num
-    processing_start_time = time.time()
+    processing_start_time = time.perf_counter()
     ret_val = 0
     try:
         # TODO: Capture stdout/stderr and show that if the command fails.
@@ -237,7 +237,7 @@ def split_video_mkvmerge(
         if show_output:
             logger.info(
                 "Average processing speed %.2f frames/sec.",
-                float(total_frames) / (time.time() - processing_start_time),
+                float(total_frames) / (time.perf_counter() - processing_start_time),
             )
     except CommandTooLong:
         logger.error(_COMMAND_TOO_LONG_STRING)
@@ -328,7 +328,7 @@ def split_video_ffmpeg(
         total_frames = scene_list[-1][1].frame_num - scene_list[0][0].frame_num
         if show_progress:
             progress_bar = tqdm(total=total_frames, unit="frame", miniters=1, dynamic_ncols=True)
-        processing_start_time = time.time()
+        processing_start_time = time.perf_counter()
         for i, (start_time, end_time) in enumerate(scene_list):
             duration = end_time - start_time
             scene_metadata = SceneMetadata(index=i, start=start_time, end=end_time)
@@ -376,7 +376,7 @@ def split_video_ffmpeg(
         if show_output:
             logger.info(
                 "Average processing speed %.2f frames/sec.",
-                float(total_frames) / (time.time() - processing_start_time),
+                float(total_frames) / (time.perf_counter() - processing_start_time),
             )
 
     except CommandTooLong:
