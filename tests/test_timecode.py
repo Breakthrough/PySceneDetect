@@ -761,6 +761,33 @@ def test_flashfilter_keeps_cuts_on_microsecond_positions(fps: Fraction, mode: Fl
     assert [t.frame_num for t in emitted] == list(range(17, 17 * 20, 17))
 
 
+@pytest.mark.parametrize("length", [30, 1.0])
+@pytest.mark.parametrize(
+    "cuts, num_frames, expected",
+    [
+        ([100, 110, 400, 415], 600, [100, 400]),
+        ([100, 110, 580], 600, [100, 580]),
+        ([100, 110, 140], 145, [100, 140]),
+        ([100, 200, 210, 220, 230, 240, 400], 600, [100, 200, 240, 400]),
+        ([100, 200, 210, 220, 230, 240, 270], 600, [100, 200, 240, 270]),
+        ([100, 200, 210, 220, 230, 240, 270, 280], 600, [100, 200, 240, 270]),
+        ([100, 400, 415], 600, [100, 400]),
+        ([100, 110], 600, [100]),
+    ],
+)
+def test_flashfilter_merge_ends_group(
+    length: int | float, cuts: list[int], num_frames: int, expected: list[int]
+):
+    """A merged group must end `length` after its last cut, without losing nearby cuts (#645)."""
+    flash_filter = FlashFilter(mode=FlashFilter.Mode.MERGE, length=length)
+    emitted = []
+    for frame in range(num_frames):
+        emitted += flash_filter.filter(
+            FrameTimecode(timecode=frame, fps=30.0), above_threshold=frame in cuts
+        )
+    assert [t.frame_num for t in emitted] == expected
+
+
 def test_get_framerate():
     """`get_framerate()` emits one warning and preserves its legacy float return value."""
     tc = FrameTimecode(timecode=0, fps=30.0)

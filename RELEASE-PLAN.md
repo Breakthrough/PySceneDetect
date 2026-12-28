@@ -24,7 +24,7 @@ Optional: version referenced below as `X.Y[.Z]` - replace with the real version 
 
 - [ ] Static analysis passing (ruff + pyright).
 - [ ] Unit tests green locally and in CI: `pytest -vv` (should collect `-m 'not release'` by default).
-- [ ] Release test suite green: manually trigger or make a release candidate tag, all 4 jobs (`static`, `release-tests`, `install-matrix`, `long-stress`) green across the OS and Python version matrix.
+- [ ] Release test suite green: manually trigger or make a release candidate tag, every job in `release-test.yml` green across the OS and Python version matrix.
 - [ ] `pip-audit` clean (or exceptions documented in the changelog).
 
 ## 4. Prepare Windows Distribution
@@ -53,7 +53,7 @@ Optional: version referenced below as `X.Y[.Z]` - replace with the real version 
 
 ## 6. Publish & Release Checks
 
-- [ ] Dispatch `release.yml` (Release Orchestrator) with the release tag while the Github release is still a **draft**. It runs the verify-then-publish ladder (MSI install/upgrade test -> TestPyPI -> publish Github release -> PyPI -> Docker), verifying each stage before the next; `verify-only` stops before anything goes public. See the header of `release.yml` for details.
+- [ ] Dispatch `release.yml` (Release Orchestrator) with the release tag while the Github release is still a **draft**. It runs its verify-then-publish ladder, verifying each stage before the next; `verify-only` stops before anything goes public. See the header of `release.yml` for the current stages.
 - [ ] Verify both projects: https://pypi.org/project/scenedetect/ and https://pypi.org/project/scenedetect-headless/.
 - [ ] Deploy website: dispatch `generate-website.yml` with `target=production` (or push to `main`).
 - [ ] Deploy docs: `generate-docs.yml`
@@ -70,7 +70,7 @@ Optional: version referenced below as `X.Y[.Z]` - replace with the real version 
 ## Notes
 
 - **Branching model**: work spans multiple commits on `releases/X.Y[.Z]`; the final one gets the `vX.Y[.Z]` tag which gates the release-test workflow. A passing release-test is a hard prerequisite for publishing.
-- **Version consistency** is enforced in two places (`__init__.py`, `PySceneDetect.aip`). The `static` job of `release-test.yml` checks `__init__.py` against the tag and verifies the changelog has a matching `## PySceneDetect X.Y` heading; the installer parity is checked by `scripts/pre_release.py --release`.
+- **Version consistency** is enforced in `__init__.py` and `PySceneDetect.aip`. `release-test.yml` checks `__init__.py` against the tag and verifies the changelog has a matching `## PySceneDetect X.Y` heading; the installer parity is checked by `scripts/pre_release.py --release`.
 - **Changelog convention**: the in-development section lives at the *bottom* of `website/pages/changelog.md` under the "Development" heading - don't move it to the top.
 
 ### Special Branch Naming Scheme

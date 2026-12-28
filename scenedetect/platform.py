@@ -349,8 +349,10 @@ def get_mkvmerge_version() -> str | None:
     tool_name = "mkvmerge"
     try:
         output = subprocess.check_output(args=[tool_name, "--version"], text=True)
-    except FileNotFoundError:
-        # mkvmerge doesn't exist on the system
+    except OSError:
+        # mkvmerge can't be run: it is missing from PATH, not executable, or execution is
+        # blocked by the system (e.g. a noexec mount). Treat all of these as not installed,
+        # the same way get_mkvmerge_path() does.
         return None
     output_split = output.split()
     if len(output_split) >= 1 and output_split[0] == tool_name:

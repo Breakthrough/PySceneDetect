@@ -11,7 +11,7 @@
 #
 """:class:`TransnetV2Detector` uses a pretrained neural network.
 
-This detector is available from the command-line as the `detect-transnetv2` command.
+This detector is only available from the Python API.
 """
 
 from logging import getLogger
@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from scenedetect.common import FrameTimecode, TimecodeLike
+from scenedetect.common import FrameTimecode, Timecode, TimecodeLike
 from scenedetect.detector import FlashFilter, SceneDetector
 
 logger = getLogger("pyscenedetect")
@@ -33,17 +33,17 @@ class Detector:
         self.threshold = threshold
         self.flash_filter = flash_filter
 
-    def push(self, ys: np.ndarray, ts: np.ndarray):
+    def push(self, ys: np.ndarray, ts: np.ndarray) -> list[tuple[int, bool]]:
+        """Return the presentation time of each frame, and if the frame is a cut."""
         predictions = (ys > self.threshold).astype(np.uint8)
 
-        cuts = []
+        frames = []
         for y, t in zip(predictions, ts, strict=True):
-            if self.y_prev == 0 and y == 1 and self.i > 0:
-                cuts.append(t)
+            frames.append((t, bool(self.y_prev == 0 and y == 1 and self.i > 0)))
             self.y_prev = y
             self.i += 1
 
-        return cuts
+        return frames
 
 
 class Predictor:
@@ -74,10 +74,10 @@ class Predictor:
     def _inference(self, pixels: np.ndarray, time: np.ndarray):
         pred = np.array(self.session.run(["output"], {"input": pixels}))[0]
 
-        cuts = []
+        frames = []
         for i in range(pred.shape[0]):
-            cuts.extend(self.det.push(pred[i, 25:75, 0], time[i, 25:75]))
-        return cuts
+            frames.extend(self.det.push(pred[i, 25:75, 0], time[i, 25:75]))
+        return frames
 
     def push(self, pixels: np.ndarray, time: np.ndarray):
         if self.pixels is None:
@@ -158,9 +158,17 @@ class TransnetV2Detector(SceneDetector):
         self._flash_filter = FlashFilter(mode=filter_mode, length=min_scene_len)
 
     def mk_ft(self, pts: int):
-        # t = Timecode(pts=pts, time_base=self.time_base)
-        t = float(pts * self.time_base)
+        # Keep the exact time. A float can round a scene to just under the minimum length.
+        t = Timecode(pts=int(pts), time_base=self.time_base)
         return FrameTimecode(t, fps=self._fps)
+
+    def _filter_frames(self, frames: list[tuple[int, bool]]) -> list[FrameTimecode]:
+        # The filter must get every frame, not only the cuts. It measures the minimum length from
+        # the first frame it gets, and needs the frames after a merged group to end the group.
+        cuts = []
+        for pts, is_cut in frames:
+            cuts += self._flash_filter.filter(self.mk_ft(pts), is_cut)
+        return cuts
 
     def process_frame(self, timecode: FrameTimecode, frame_img: np.ndarray) -> list[FrameTimecode]:
         """Process the next frame."""
@@ -175,36 +183,30 @@ class TransnetV2Detector(SceneDetector):
         self.i += 1
 
         if self.i >= 100:
-            cuts = self.predictor.push(self.px[self.j], self.time[self.j])
+            frames = self.predictor.push(self.px[self.j], self.time[self.j])
             self.j = 1 - self.j
             self.i = 0
 
-            filtered_cuts = []
-            for cut in cuts:
-                filtered_cuts += self._flash_filter.filter(self.mk_ft(cut), True)
-            return filtered_cuts
+            return self._filter_frames(frames)
         else:
             return []
 
     def post_process(self, timecode: FrameTimecode) -> list[FrameTimecode]:
         """Writes a final scene cut if the last detected fade was a fade-out."""
 
-        cuts = []
+        frames = []
 
         last_time = timecode.pts
         blank_frame = self.blank[:]
 
         self.px[self.j, self.i :] = blank_frame
         self.time[self.j, self.i :] = last_time
-        cuts.extend(self.predictor.push(self.px[self.j], self.time[self.j]))
+        frames.extend(self.predictor.push(self.px[self.j], self.time[self.j]))
 
         self.j = 1 - self.j
 
         self.px[self.j, :] = blank_frame
         self.time[self.j, :] = last_time
-        cuts.extend(self.predictor.push(self.px[self.j], self.time[self.j]))
+        frames.extend(self.predictor.push(self.px[self.j], self.time[self.j]))
 
-        filtered_cuts = []
-        for cut in cuts:
-            filtered_cuts += self._flash_filter.filter(self.mk_ft(cut), True)
-        return filtered_cuts
+        return self._filter_frames(frames)

@@ -17,13 +17,16 @@ test case material.
 """
 
 import os
+import sys
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from scenedetect import FrameTimecode, SceneDetector, SceneManager, StatsManager, detect
 from scenedetect.backends.opencv import VideoStreamCv2
+from scenedetect.detector import FlashFilter
 from scenedetect.detectors import (
     AdaptiveDetector,
     ContentDetector,
@@ -31,6 +34,7 @@ from scenedetect.detectors import (
     HistogramDetector,
     ThresholdDetector,
 )
+from scenedetect.detectors.transnet_v2 import TransnetV2Detector
 
 # Untyped so each entry retains its concrete `type[...]` for parameterized construction
 # (calls below pass detector-specific kwargs like `min_scene_len`).
@@ -308,3 +312,56 @@ def test_detector_rejects_all_zero_weights(detector_type):
 def test_detector_rejects_negative_or_non_finite_weights(detector_type, bad_weight: float):
     with pytest.raises(ValueError, match="Weights must be finite and non-negative"):
         detector_type(weights=ContentDetector.Components(1.0, 1.0, bad_weight, 0.0))
+
+
+@pytest.mark.parametrize(
+    "cuts, min_scene_len, filter_mode, expected",
+    [
+        ([120, 200], 15, FlashFilter.Mode.MERGE, [120, 200]),
+        ([120, 200], 15, FlashFilter.Mode.SUPPRESS, [120, 200]),
+        # The first cut is less than `min_scene_len` from the start of the video.
+        ([5, 120], 15, FlashFilter.Mode.MERGE, [120]),
+        ([5, 120], 15, FlashFilter.Mode.SUPPRESS, [120]),
+        # No cut comes after the last merged group.
+        ([120, 200, 210, 220, 230], 15, FlashFilter.Mode.MERGE, [120, 200, 230]),
+        ([120, 200, 210, 220, 230], 15, FlashFilter.Mode.SUPPRESS, [120, 200, 220]),
+        # Each cut is exactly `min_scene_len` seconds after the last one. As a float, one of
+        # these gaps is less than 0.5.
+        (list(range(65, 300, 15)), 0.5, FlashFilter.Mode.MERGE, list(range(65, 300, 15))),
+        (list(range(65, 300, 15)), 0.5, FlashFilter.Mode.SUPPRESS, list(range(65, 300, 15))),
+    ],
+)
+def test_transnet_v2_filters_every_frame(
+    monkeypatch,
+    cuts: list[int],
+    min_scene_len: int | float,
+    filter_mode: FlashFilter.Mode,
+    expected: list[int],
+):
+    """Cuts that meet `min_scene_len` must not be lost (#652)."""
+
+    class FakeSession:
+        """Stands in for the model, and predicts a cut on each white frame."""
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def run(self, output_names, inputs):
+            is_white = inputs["input"].mean(axis=(2, 3, 4)) > 127
+            return [is_white[..., np.newaxis].astype(np.float32)]
+
+    fake_onnxruntime = SimpleNamespace(
+        InferenceSession=FakeSession,
+        SessionOptions=SimpleNamespace,
+        get_available_providers=lambda: [],
+        set_default_logger_severity=lambda severity: None,
+    )
+    monkeypatch.setitem(sys.modules, "onnxruntime", fake_onnxruntime)
+
+    detector = TransnetV2Detector(min_scene_len=min_scene_len, filter_mode=filter_mode)
+    detected: list[FrameTimecode] = []
+    for frame_num in range(300):
+        frame = np.full((27, 48, 3), 255 if frame_num in cuts else 0, dtype=np.uint8)
+        detected += detector.process_frame(FrameTimecode(frame_num, 30.0), frame)
+    detected += detector.post_process(FrameTimecode(299, 30.0))
+    assert [cut.frame_num for cut in detected] == expected
