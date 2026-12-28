@@ -12,7 +12,7 @@ runs:
     - name: Set ffmpeg install config
       shell: bash
       run: |
-        VERSION=8.1
+        VERSION=9.1
         echo "FFMPEG_VERSION=${VERSION}" >> "$GITHUB_ENV"
         echo "FFMPEG_ASSET=ffmpeg-${VERSION}-essentials_build.zip" >> "$GITHUB_ENV"
 
