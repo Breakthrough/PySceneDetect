@@ -467,6 +467,16 @@ def _write_fade_video(path: Path) -> None:
     writer.release()
 
 
+def test_cli_detect_with_coarse_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Detection must not fail if the system clock does not change while a short video is processed,
+    which can occur on Windows."""
+    video = tmp_path / "fade.avi"
+    _write_fade_video(video)
+    monkeypatch.setattr("time.time", lambda: 1000.0)
+    exit_code, output = invoke_cli(["-i", str(video), "detect-threshold"])
+    assert exit_code == 0, output
+
+
 @pytest.mark.parametrize("fade_bias", ["-100", "-50", "0", "50", "100"])
 def test_cli_detect_threshold_fade_bias_is_a_percent(tmp_path: Path, fade_bias: str):
     """--fade-bias is a percent from -100 to 100, so the cut stays between the fade out and the

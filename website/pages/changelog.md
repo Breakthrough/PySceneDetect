@@ -914,6 +914,7 @@ Both the Windows installer and portable distributions now include signed executa
  - [bugfix] `save-fcp --format fcpx` now writes the full duration of the source video for the asset, and the first clip now starts at 0 on the timeline. Previously, both were wrong when only part of a video was processed [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
  - [bugfix] `save-fcp --format fcp7` now writes the project structure that Premiere Pro requires. The first clip now starts at 0 on the timeline when only part of a video is processed, and cuts no longer drift at non-standard frame rates [#656](https://github.com/Breakthrough/PySceneDetect/issues/656)
  - [bugfix] An unknown value for a config file option with a fixed set of choices, such as `downscale-method` or `filter-mode`, is now reported as a config error. Previously, `scenedetect` crashed [#664](https://github.com/Breakthrough/PySceneDetect/issues/664)
+ - [bugfix] The CLI no longer sometimes fails with an error on Windows after it processes a very short video
 
 #### API Changes
 

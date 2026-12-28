@@ -107,7 +107,8 @@ def _postprocess_scene_list(context: CliContext, scene_list: SceneList) -> Scene
 
 
 def _detect(context: CliContext) -> tuple[SceneList, CutList] | None:
-    perf_start_time = time.time()
+    # `time.time()` can return the same value for up to 16 ms on Windows, so the duration can be 0.
+    perf_start_time = time.perf_counter()
     assert context.scene_manager is not None
     assert context.video_stream is not None
     assert context.frame_skip is not None
@@ -156,7 +157,7 @@ def _detect(context: CliContext) -> tuple[SceneList, CutList] | None:
         )
         return None
 
-    perf_duration = time.time() - perf_start_time
+    perf_duration = time.perf_counter() - perf_start_time
     logger.info(
         "Processed %d frames in %.1f seconds (average %.2f FPS).",
         num_frames,
