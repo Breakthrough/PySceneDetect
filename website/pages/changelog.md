@@ -911,6 +911,7 @@ Both the Windows installer and portable distributions now include signed executa
  - [bugfix] `save-html` no longer fails with an error when there are no scenes to write [#653](https://github.com/Breakthrough/PySceneDetect/issues/653)
  - [bugfix] `save-edl` timecodes are no longer one frame early at frame rates with no nominal rate, such as 12.5 fps or the average rate of a VFR video [#647](https://github.com/Breakthrough/PySceneDetect/issues/647)
  - [bugfix] `save-fcp --format fcpx` now writes the full duration of the source video for the asset, and the first clip now starts at 0 on the timeline. Previously, both were wrong when only part of a video was processed [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
+ - [bugfix] `save-fcp --format fcp7` now writes the project structure that Premiere Pro requires. The first clip now starts at 0 on the timeline when only part of a video is processed, and cuts no longer drift at non-standard frame rates [#656](https://github.com/Breakthrough/PySceneDetect/issues/656)
 
 #### API Changes
 
