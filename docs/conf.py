@@ -1,7 +1,8 @@
 #
 # Configuration file for the Sphinx documentation builder.
 #
-# Only the html and singlehtml builders are used.
+# The html and singlehtml builders are used for the website, and the man builder generates the
+# `scenedetect(1)` man page from the CLI reference (see `man_pages` below).
 
 # -- Path setup --------------------------------------------------------------
 
@@ -65,6 +66,20 @@ language = "en"
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
 pygments_style = "sphinx"
+
+# -- Options for man page output ---------------------------------------------
+
+# Build with: sphinx-build -b man docs <output dir>
+# The man page is generated from the CLI reference (docs/cli.rst), so the text is not duplicated.
+man_pages = [
+    (
+        "cli",
+        "scenedetect",
+        "scene cut/transition detection program",
+        [author],
+        1,
+    ),
+]
 
 # -- Options for HTML output -------------------------------------------------
 

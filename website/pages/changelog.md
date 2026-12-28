@@ -919,6 +919,10 @@ Both the Windows installer and portable distributions now include signed executa
  - [feature] Add `source_duration` argument to `write_scene_list_fcpx()` [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
  - [bugfix] `FrameTimecode.seconds` now returns a `float` for timecode strings with whole seconds, such as `"00:00:10"`. Previously, it returned an `int` [#660](https://github.com/Breakthrough/PySceneDetect/pull/660)
 
+#### Packaging
+
+ - [feature] Add a `scenedetect(1)` man page, generated from the CLI reference and installed to `share/man/man1` (works with pip and pipx; uv tool installs need `MANPATH` set, see the CLI docs) [#9](https://github.com/Breakthrough/PySceneDetect/issues/9)
+
 ### PySceneDetect 0.8 (TBD)
 
 Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.

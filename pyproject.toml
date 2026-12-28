@@ -172,3 +172,6 @@ typeCheckingMode = "basic"
 # Analyze against the minimum supported Python so 3.11+-only APIs get flagged
 # regardless of which interpreter runs pyright.
 pythonVersion = "3.10"
+
+[tool.setuptools.data-files]
+"share/man/man1" = ["docs/scenedetect.1"]
