@@ -1136,6 +1136,10 @@
 <li>[feature] Add <code>source_duration</code> argument to <code>write_scene_list_fcpx()</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/658">#658</a></li>
 <li>[bugfix] <code>FrameTimecode.seconds</code> now returns a <code>float</code> for timecode strings with whole seconds, such as <code>"00:00:10"</code>. Previously, it returned an <code>int</code> <a href="https://github.com/Breakthrough/PySceneDetect/pull/660">#660</a></li>
 </ul>
+<h4 id="packaging_4">Packaging</h4>
+<ul>
+<li>[feature] Add a <code>scenedetect(1)</code> man page, generated from the CLI reference and installed to <code>share/man/man1</code> (works with pip and pipx; uv tool installs need <code>MANPATH</code> set, see the CLI docs) <a href="https://github.com/Breakthrough/PySceneDetect/issues/9">#9</a></li>
+</ul>
 <h3 id="pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</h3>
 <p>Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.</p>
       </article>

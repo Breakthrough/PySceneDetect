@@ -480,6 +480,28 @@
 <li>Copy <code>ffmpeg</code> or <code>mkvmerge</code> into the same folder where <code>scenedetect</code> is installed (on Windows with <code>pip</code>, typically <code>C:\PythonXY\Scripts</code>) if you prefer not to edit <code>PATH</code>.</li>
 <li>Copy the executable into a folder already on <code>PATH</code> if neither of the above is possible.</li>
 </ol>
+<h2 id="man-page-and-shell-completion">Man Page and Shell Completion</h2>
+<h3 id="man-page">Man page</h3>
+<p>When PySceneDetect is installed with <code>pip</code> (inside a virtual environment) or <code>pipx</code>, the full CLI reference is also available as a man page:</p>
+<div class="codehilite"><pre tabindex="0"><code>man<span class="w"> </span>scenedetect
+</code></pre></div>
+
+<p>With <code>pip</code>, the page is found while the virtual environment is active. With <code>uv tool install</code>, <code>man</code> does not search uv's tool folder by default, so add it to <code>MANPATH</code>:</p>
+<div class="codehilite"><pre tabindex="0"><code><span class="nb">export</span><span class="w"> </span><span class="nv">MANPATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>uv<span class="w"> </span>tool<span class="w"> </span>dir<span class="k">)</span><span class="s2">/scenedetect/share/man:</span><span class="nv">$MANPATH</span><span class="s2">"</span>
+</code></pre></div>
+
+<h3 id="shell-completion">Shell completion</h3>
+<p><code>scenedetect</code> supports TAB completion of commands and options in bash, zsh and fish. To turn it on, add the line for your shell to its startup file, then open a new terminal:</p>
+<div class="codehilite"><pre tabindex="0"><code><span class="c1"># bash (~/.bashrc), requires bash 4.4 or newer</span>
+<span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nv">_SCENEDETECT_COMPLETE</span><span class="o">=</span>bash_source<span class="w"> </span>scenedetect<span class="k">)</span><span class="s2">"</span>
+
+<span class="c1"># zsh (~/.zshrc)</span>
+<span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nv">_SCENEDETECT_COMPLETE</span><span class="o">=</span>zsh_source<span class="w"> </span>scenedetect<span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+
+<p>For fish, save the completion script once:</p>
+<div class="codehilite"><pre tabindex="0"><code><span class="nv">_SCENEDETECT_COMPLETE</span><span class="o">=</span>fish_source<span class="w"> </span>scenedetect<span class="w"> </span>&gt;<span class="w"> </span>~/.config/fish/completions/scenedetect.fish
+</code></pre></div>
       </article>
 
       <div class="doc-meta-bar">
@@ -548,6 +570,13 @@
               <li><a href="#ffmpeg">FFmpeg</a></li>
               <li><a href="#mkvmerge">mkvmerge</a></li>
               <li><a href="#enabling-split-video-support">Enabling split-video support</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#man-page-and-shell-completion">Man Page and Shell Completion</a>
+            <ul class="toc-sublist" role="list">
+              <li><a href="#man-page">Man page</a></li>
+              <li><a href="#shell-completion">Shell completion</a></li>
             </ul>
           </li>
         </ul>
