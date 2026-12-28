@@ -31,7 +31,6 @@ available on the computer, depending on the specified command-line options.
 """
 
 import logging
-import math
 import time
 import typing as ty
 from collections.abc import Sequence
@@ -133,7 +132,7 @@ def default_formatter(template: str) -> PathFormatter:
     MIN_DIGITS = 3
 
     def format_scene_number(video: VideoMetadata, scene: SceneMetadata) -> str:
-        width = max(MIN_DIGITS, math.floor(math.log(video.total_scenes, 10)) + 1)
+        width = max(MIN_DIGITS, len(str(video.total_scenes)))
         return ("%0" + str(width) + "d") % (scene.index + 1)
 
     def formatter(video: VideoMetadata, scene: SceneMetadata) -> str:
@@ -316,7 +315,7 @@ def split_video_ffmpeg(
     ret_val = 0
     ffmpeg_args = [arg for arg in arg_override.split(" ") if arg]
     scene_num_format = "%0"
-    scene_num_format += str(max(3, math.floor(math.log(len(scene_list), 10)) + 1)) + "d"
+    scene_num_format += str(max(3, len(str(len(scene_list))))) + "d"
 
     if formatter is None:
         formatter = default_formatter(output_file_template)

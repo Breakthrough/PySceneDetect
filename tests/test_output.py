@@ -40,6 +40,7 @@ from scenedetect.output import (
     _escape_ffmetadata,
     _open_output_file,
     _parse_edl_start_timecode,
+    default_formatter,
     is_ffmpeg_available,
     split_video_ffmpeg,
     write_scene_list,
@@ -1212,3 +1213,13 @@ def test_write_scene_list_otio_source_duration(
             }
             assert clip["source_range"]["start_time"]["value"] == pytest.approx(start)
             assert clip["source_range"]["duration"]["value"] == pytest.approx(end - start)
+
+
+@pytest.mark.parametrize("total_scenes, first", [(999, "001"), (1000, "0001"), (1001, "0001")])
+def test_default_formatter_scene_number_width(total_scenes: int, first: str):
+    """All scene numbers have as many digits as the last one, so the file names sort."""
+    scene = SceneMetadata(
+        index=0, start=FrameTimecode(0, fps=10.0), end=FrameTimecode(10, fps=10.0)
+    )
+    video = VideoMetadata(name="video", path=Path("video.mp4"), total_scenes=total_scenes)
+    assert default_formatter("$SCENE_NUMBER")(video, scene) == first
