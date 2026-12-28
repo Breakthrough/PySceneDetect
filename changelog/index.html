@@ -1137,6 +1137,7 @@
 <li>[bugfix] <code>TransnetV2Detector</code> no longer drops the first cut of a video, or the last cut of a merged group at the end of a video, when <code>min_scene_len</code> is more than 0. A cut exactly <code>min_scene_len</code> after the last one is also kept when the length is given in seconds <a href="https://github.com/Breakthrough/PySceneDetect/issues/652">#652</a></li>
 <li>[feature] Add <code>source_duration</code> argument to <code>write_scene_list_fcpx()</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/658">#658</a></li>
 <li>[bugfix] <code>FrameTimecode.seconds</code> now returns a <code>float</code> for timecode strings with whole seconds, such as <code>"00:00:10"</code>. Previously, it returned an <code>int</code> <a href="https://github.com/Breakthrough/PySceneDetect/pull/660">#660</a></li>
+<li>[bugfix] <code>SceneManager.detect_scenes()</code> no longer raises the error of an earlier failed call again when the same <code>SceneManager</code> is used for another video <a href="https://github.com/Breakthrough/PySceneDetect/pull/665">#665</a></li>
 </ul>
 <h4 id="packaging_4">Packaging</h4>
 <ul>
