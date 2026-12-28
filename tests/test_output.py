@@ -18,6 +18,7 @@ import typing as ty
 from fractions import Fraction
 from io import StringIO
 from pathlib import Path
+from threading import Thread
 from unittest.mock import Mock
 from xml.etree import ElementTree
 
@@ -252,6 +253,38 @@ def test_save_images_resizes_each_frame(tmp_path: Path, threading, resize, expec
         assert image is not None, f"Could not decode {filename}"
         shapes.append(image.shape[:2])
     assert shapes == expected_shapes
+
+
+def test_save_images_write_error_does_not_hang(tmp_path: Path):
+    """A failed write must be raised when more images are pending than the save queue can hold."""
+    video = Mock(spec=VideoStream)
+    video.name = "write-error"
+    video.aspect_ratio = 1.0
+    video.read.return_value = np.zeros((8, 8, 3), dtype=np.uint8)
+    scenes = [(FrameTimecode(0, 10.0), FrameTimecode(10, 10.0))]
+    # A directory at the path of the first image makes writing it fail on all platforms.
+    (tmp_path / "01.png").mkdir()
+    errors = []
+
+    def run():
+        try:
+            save_images(
+                scenes,
+                video,
+                num_images=6,
+                image_extension="png",
+                image_name_template="$IMAGE_NUMBER",
+                output_dir=tmp_path,
+            )
+        except OSError as ex:
+            errors.append(ex)
+
+    # Use a daemon thread so a deadlock fails this test instead of hanging the test suite.
+    thread = Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(timeout=10)
+    assert not thread.is_alive(), "save_images did not return after a failed write"
+    assert len(errors) == 1
 
 
 @pytest.mark.parametrize("frame_margin", [1, 0.1, "0.1s", "00:00:00.100"])

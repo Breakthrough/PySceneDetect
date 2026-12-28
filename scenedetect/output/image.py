@@ -339,7 +339,13 @@ class _ImageExtractor:
                     break
 
         checked_put(encode_queue, (None, None))
-        encode_thread.join()
+        # If the save thread failed, nothing reads `save_queue`, so the encode thread can block on
+        # it forever. Keep unblocking pending puts until it exits so the error is raised below.
+        while encode_thread.is_alive():
+            if not save_thread.is_alive():
+                while not save_queue.empty():
+                    save_queue.get_nowait()
+            encode_thread.join(timeout=0.1)
         checked_put(save_queue, (None, None))
         save_thread.join()
 
