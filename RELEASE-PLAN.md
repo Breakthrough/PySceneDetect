@@ -13,6 +13,7 @@ Optional: version referenced below as `X.Y[.Z]` - replace with the real version 
 ## 2. Documentation, Website, Changelog
 
 - [ ] Docstrings / API docs reflect any signature changes (`cd docs/ && make html` builds clean).
+- [ ] Regenerate the man page after the version bump: run `sphinx-build -b man docs build/man`, then copy `build/man/scenedetect.1` to `docs/`. CI does not check the version and date in its header.
 - [ ] `docs/api/migration_guide.rst` updated if any public API changed.
 - [ ] Docstring examples all run correctly, nothing references removed or deprecated symbols.
 - [ ] Changelog has release notes for major/minor release, all features, breaking changes, bug fixes, and known issues are documented.
