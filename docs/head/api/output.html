@@ -675,7 +675,8 @@ exist. When a path is provided, the file is closed after writing.</p></li>
 <code class="docutils literal notranslate"><span class="pre">video_path</span></code>.</p></li>
 <li><p><strong>source_duration</strong> (<a class="reference internal" href="common.html#scenedetect.common.FrameTimecode" title="scenedetect.common.FrameTimecode"><em>FrameTimecode</em></a><em> | </em><em>None</em>) – Total duration of the source media. Required on <code class="docutils literal notranslate"><span class="pre">&lt;file&gt;</span></code> so NLEs
 (DaVinci Resolve, Premiere) can seek into the source - without it the clip plays
-frozen. If None, falls back to the last scene’s end time.</p></li>
+frozen. If None or shorter than the last scene’s end time, falls back to the last
+scene’s end time.</p></li>
 </ul>
 </dd>
 </dl>
