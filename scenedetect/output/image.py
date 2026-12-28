@@ -252,9 +252,9 @@ class _ImageExtractor:
         filename_template = Template(self._image_name_template)
         logger.debug("Writing images with template %s", filename_template.template)
         scene_num_format = "%0"
-        scene_num_format += str(max(3, math.floor(math.log(len(scene_list), 10)) + 1)) + "d"
+        scene_num_format += str(max(3, len(str(len(scene_list))))) + "d"
         image_num_format = "%0"
-        image_num_format += str(math.floor(math.log(max_scene_images, 10)) + 2) + "d"
+        image_num_format += str(len(str(max_scene_images)) + 1) + "d"
 
         def format_filename(scene_number: int, image_number: int, image_timecode: FrameTimecode):
             return "{}.{}".format(
@@ -557,9 +557,9 @@ def save_images(
     filename_template = Template(image_name_template)
 
     scene_num_format = "%0"
-    scene_num_format += str(max(3, math.floor(math.log(len(scene_list), 10)) + 1)) + "d"
+    scene_num_format += str(max(3, len(str(len(scene_list))))) + "d"
     image_num_format = "%0"
-    image_num_format += str(math.floor(math.log(max_scene_images, 10)) + 2) + "d"
+    image_num_format += str(len(str(max_scene_images)) + 1) + "d"
 
     image_filenames = {i: [] for i in range(len(timecode_list))}
     aspect_ratio = video.aspect_ratio

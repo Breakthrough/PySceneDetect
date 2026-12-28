@@ -907,6 +907,7 @@ Both the Windows installer and portable distributions now include signed executa
 
  - [bugfix] The default `merge` filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly `min-scene-len` later [#645](https://github.com/Breakthrough/PySceneDetect/issues/645)
  - [bugfix] `scenedetect version` no longer fails with an error when `mkvmerge` is on the `PATH` but cannot be run. It is now shown as `Not Installed` [#648](https://github.com/Breakthrough/PySceneDetect/issues/648)
+ - [bugfix] With exactly 1000 scenes, `split-video` and `save-images` now pad scene numbers to four digits (`0001` to `1000`), so the files sort in scene order
  - [bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut
  - [bugfix] `save-html` no longer fails with an error when there are no scenes to write [#653](https://github.com/Breakthrough/PySceneDetect/issues/653)
  - [bugfix] `save-edl` timecodes are no longer one frame early at frame rates with no nominal rate, such as 12.5 fps or the average rate of a VFR video [#647](https://github.com/Breakthrough/PySceneDetect/issues/647)
