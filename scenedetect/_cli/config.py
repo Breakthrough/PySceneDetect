@@ -666,12 +666,12 @@ def _parse_config(parser: ConfigParser) -> tuple[ConfigDict | None, list[LogMess
                         try:
                             parsed = default_value.__class__[config_value]
                             config[command][option] = parsed
-                        except TypeError:
+                        except KeyError:
                             success = False
                             logs.append(
                                 (
                                     logging.ERROR,
-                                    "Invalid value for [{}] option {}': {}. Must be one of: {}.".format(
+                                    "Invalid value for [{}] option '{}': {}. Must be one of: {}.".format(
                                         command,
                                         option,
                                         parser.get(command, option),

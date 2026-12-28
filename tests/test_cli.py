@@ -543,6 +543,28 @@ def test_config_file_invalid_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert isinstance(ex.value.reason, UnicodeDecodeError)
 
 
+@pytest.mark.parametrize(
+    ["command", "option"],
+    [
+        ("global", "downscale-method"),
+        ("detect-content", "filter-mode"),
+        ("list-scenes", "cut-format"),
+        ("save-images", "scale-method"),
+        ("save-fcp", "format"),
+    ],
+)
+def test_config_file_invalid_enum(tmp_path: Path, command: str, option: str):
+    """An unknown enum value must be reported as a config error (#664)."""
+    config_path = tmp_path.joinpath("config.cfg")
+    config_path.write_text(f"[{command}]\n{option} = invalid\n")
+    with pytest.raises(ConfigLoadFailure) as ex:
+        ConfigRegistry(str(config_path))
+    assert any(
+        f"Invalid value for [{command}] option '{option}': invalid." in message
+        for _, message in ex.value.init_log
+    )
+
+
 @pytest.mark.parametrize("command", ["detect-content", "detect-adaptive"])
 def test_cli_weights_rejects_all_zero(command: str):
     """All-zero weights must give a usage error instead of NaN frame scores (#612)."""
