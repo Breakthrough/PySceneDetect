@@ -1124,6 +1124,7 @@
 <ul>
 <li>[bugfix] The default <code>merge</code> filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly <code>min-scene-len</code> later <a href="https://github.com/Breakthrough/PySceneDetect/issues/645">#645</a></li>
 <li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run. It is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
+<li>[bugfix] With exactly 1000 scenes, <code>split-video</code> and <code>save-images</code> now pad scene numbers to four digits (<code>0001</code> to <code>1000</code>), so the files sort in scene order</li>
 <li>[bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut</li>
 <li>[bugfix] <code>save-html</code> no longer fails with an error when there are no scenes to write <a href="https://github.com/Breakthrough/PySceneDetect/issues/653">#653</a></li>
 <li>[bugfix] <code>save-edl</code> timecodes are no longer one frame early at frame rates with no nominal rate, such as 12.5 fps or the average rate of a VFR video <a href="https://github.com/Breakthrough/PySceneDetect/issues/647">#647</a></li>
