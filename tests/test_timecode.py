@@ -58,6 +58,12 @@ def test_framerate():
         FrameTimecode(timecode=0, fps=-1.0)
     with pytest.raises(ValueError):
         FrameTimecode(timecode=0, fps=-1000.0)
+    # Non-finite FPS must be rejected with ValueError, not OverflowError.
+    for bad_fps in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="finite"):
+            FrameTimecode(timecode=0, fps=bad_fps)
+        with pytest.raises(ValueError, match="finite"):
+            framerate_to_fraction(bad_fps)
     with pytest.raises(ValueError):
         FrameTimecode(timecode=0, fps=MAX_FPS_DELTA / 2)
     # Test positive framerates.
@@ -810,3 +816,14 @@ def test_get_framerate():
     assert len(warning_info) == 1
     assert frame_rate == 30.0
     assert isinstance(frame_rate, float)
+
+
+def test_non_finite_timecode_rejected():
+    """Non-finite seconds must not construct a FrameTimecode or enter arithmetic."""
+    for bad in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="finite"):
+            FrameTimecode(timecode=bad, fps=30.0)
+        with pytest.raises(ValueError, match="finite"):
+            FrameTimecode(timecode=30, fps=30.0) + bad
+        with pytest.raises(ValueError, match="finite"):
+            FrameTimecode(timecode=1.0, fps=30.0) + bad

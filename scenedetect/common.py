@@ -146,6 +146,8 @@ def framerate_to_fraction(fps: "FrameRate | numbers.Rational") -> Fraction:
     """
     if isinstance(fps, numbers.Rational) and not isinstance(fps, Fraction):
         fps = Fraction(int(fps.numerator), int(fps.denominator))
+    if isinstance(fps, float) and not math.isfinite(fps):
+        raise ValueError("Framerate must be finite.")
     if fps <= MAX_FPS_DELTA:
         raise ValueError("Framerate must be positive and greater than zero.")
     if isinstance(fps, Fraction):
@@ -276,6 +278,8 @@ class FrameTimecode:
         if isinstance(timecode, str):
             self._time = _Seconds(self._timecode_to_seconds(timecode))
         elif isinstance(timecode, float):
+            if not math.isfinite(timecode):
+                raise ValueError("Timecode must be finite.")
             if timecode < 0.0:
                 raise ValueError("Timecode frame number must be positive and greater than zero.")
             self._time = _Seconds(timecode)
@@ -527,6 +531,8 @@ class FrameTimecode:
         *NOTE*: This will not be correct for variable framerate videos.
         """
         assert self._rate is not None
+        if not math.isfinite(seconds):
+            raise ValueError("Timecode must be finite.")
         return round(seconds * self._rate)
 
     def _timecode_to_seconds(self, input: str) -> float:
@@ -844,6 +850,8 @@ class FrameTimecode:
                 )
             return float(other) / float(self._rate)
         if isinstance(other, float):
+            if not math.isfinite(other):
+                raise ValueError("Timecode must be finite.")
             return other
         if isinstance(other, str):
             return self._timecode_to_seconds(other)
