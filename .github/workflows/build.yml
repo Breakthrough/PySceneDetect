@@ -29,6 +29,12 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# A new push to a pull request cancels the run of the older commit. All other events
+# use the unique run ID as the group. Thus, a new run never cancels them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # Skip scheduled runs in forks: GitHub attributes cron runs to the upstream
