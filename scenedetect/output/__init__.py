@@ -692,7 +692,8 @@ def write_scene_list_fcp7(
             `video_path`.
         source_duration: Total duration of the source media. Required on ``<file>`` so NLEs
             (DaVinci Resolve, Premiere) can seek into the source - without it the clip plays
-            frozen. If None, falls back to the last scene's end time.
+            frozen. If None or shorter than the last scene's end time, falls back to the last
+            scene's end time.
     """
     assert scene_list
     # `_open_output_file` replaces filesystem paths with writable text streams.
@@ -713,9 +714,11 @@ def write_scene_list_fcp7(
 
     timebase, ntsc, declared_rate = _fcp7_declared_rate(frame_rate)
     declared_fps = float(declared_rate)
-    first_start = scene_list[0][0]
-    duration = scene_list[-1][1] - first_start
-    ElementTree.SubElement(sequence, "duration").text = str(round(duration.seconds * declared_fps))
+    # Round each source position only once. Timeline positions are differences of these values, so
+    # each clip has the same length on the timeline and in the source.
+    first_in = round(scene_list[0][0].seconds * declared_fps)
+    last_out = round(scene_list[-1][1].seconds * declared_fps)
+    ElementTree.SubElement(sequence, "duration").text = str(last_out - first_in)
 
     rate = ElementTree.SubElement(sequence, "rate")
     ElementTree.SubElement(rate, "timebase").text = str(timebase)
@@ -738,10 +741,11 @@ def write_scene_list_fcp7(
     track = ElementTree.SubElement(video, "track")
 
     path_uri = video_path.absolute().as_uri()
-    source_duration_seconds = (
-        source_duration.seconds if source_duration is not None else scene_list[-1][1].seconds
-    )
-    source_duration_frames = str(round(source_duration_seconds * declared_fps))
+    file_duration = last_out
+    if source_duration is not None:
+        # The duration can be zero or too short if the video metadata is missing or wrong.
+        file_duration = max(file_duration, round(source_duration.seconds * declared_fps))
+    source_duration_frames = str(file_duration)
     FILE_ID = "file1"
 
     for i, (start, end) in enumerate(scene_list):
@@ -755,12 +759,10 @@ def write_scene_list_fcp7(
         # Timeline positions are relative to the first scene, so a scene list that does not
         # begin at frame 0 still starts at the beginning of the sequence. Source in/out points
         # remain relative to the start of the source media.
-        clip_start = round((start - first_start).seconds * declared_fps)
-        clip_end = round((end - first_start).seconds * declared_fps)
         clip_in = round(start.seconds * declared_fps)
         clip_out = round(end.seconds * declared_fps)
-        ElementTree.SubElement(clip, "start").text = str(clip_start)
-        ElementTree.SubElement(clip, "end").text = str(clip_end)
+        ElementTree.SubElement(clip, "start").text = str(clip_in - first_in)
+        ElementTree.SubElement(clip, "end").text = str(clip_out - first_in)
         ElementTree.SubElement(clip, "in").text = str(clip_in)
         ElementTree.SubElement(clip, "out").text = str(clip_out)
 

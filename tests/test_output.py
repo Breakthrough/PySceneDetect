@@ -1158,6 +1158,42 @@ def test_write_scene_list_fcp7_non_standard_rate_uses_consistent_frame_rate(tmp_
     assert file_duration >= last_end
 
 
+@pytest.mark.parametrize("source_frames", [None, 0, 600])
+@pytest.mark.parametrize("fps", [Fraction(34651, 2108), Fraction(25, 2), Fraction(299, 10)])
+def test_write_scene_list_fcp7_non_standard_rate_with_offset_start(
+    tmp_path: Path, fps: Fraction, source_frames: int | None
+):
+    """Clips have the same length on the timeline and in the source at a non-standard rate (#656).
+
+    The file duration must also include the last clip if `source_duration` is not usable.
+    """
+    scenes = _fake_scenes(fps, [(frame, frame + 37) for frame in range(101, 471, 37)])
+    output_path = tmp_path / "scenes.xml"
+    write_scene_list_fcp7(
+        output_path=output_path,
+        scene_list=scenes,
+        video_path=tmp_path / "source.mp4",
+        frame_rate=fps,
+        frame_size=(1920, 1080),
+        source_duration=None if source_frames is None else FrameTimecode(source_frames, fps=fps),
+    )
+    sequence = ElementTree.parse(output_path).getroot().find("project/children/sequence")
+    assert sequence is not None
+
+    timeline_end = 0
+    source_end = 0
+    for clip in sequence.findall("media/video/track/clipitem"):
+        start, end, clip_in, clip_out = (
+            int(clip.findtext(tag, "-1")) for tag in ("start", "end", "in", "out")
+        )
+        assert start == timeline_end
+        assert end - start == clip_out - clip_in
+        timeline_end = end
+        source_end = clip_out
+    assert int(sequence.findtext("duration", "0")) == timeline_end
+    assert int(sequence.findtext("media/video/track/clipitem/file/duration", "0")) >= source_end
+
+
 @pytest.mark.parametrize("target_kind", _OUTPUT_TARGET_KINDS)
 def test_write_scene_list_fcp7_output_target(tmp_path: Path, target_kind: str):
     """FCP7 XML output accepts a file handle, string, Path, or bytes path."""
