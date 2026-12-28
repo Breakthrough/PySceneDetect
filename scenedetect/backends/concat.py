@@ -314,6 +314,7 @@ class VideoStreamConcat(VideoStream):
                 time_base=Fraction(1, end_seconds.denominator),
             ),
             frame_number=position.frame_number + 1,
+            frame_rate=self.frame_rate,
         )
 
     def seek(self, target: TimecodeLike):

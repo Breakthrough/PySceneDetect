@@ -12,8 +12,8 @@ the earlier v0.6-to-v0.7 guide follows for reference.
 Positions, timestamps, and durations
 ------------------------------------
 
-``FrameTimecode`` has been removed. Use these types from ``scenedetect`` or
-``scenedetect.common``:
+``FrameTimecode`` is deprecated. Scene lists, detectors and streams do not return it anymore. Use
+these types from ``scenedetect`` or ``scenedetect.common``:
 
 - :class:`~scenedetect.common.FramePosition` identifies a frame with ``frame_number`` and
   ``timecode``. Scene lists, detector results, callbacks, and ``VideoStream.position`` use this type.
@@ -23,8 +23,8 @@ Positions, timestamps, and durations
 - :class:`~scenedetect.common.FrameDuration` stores a difference as ``frames`` and ``elapsed``
   seconds. Subtract two positions from the same stream and numbering sequence to obtain one.
 
-A position does not contain a frame rate. Do not calculate its frame number from its timestamp:
-VFR frames can have different presentation intervals.
+A position has the nominal ``frame_rate`` of its stream. Do not use it to calculate the frame number
+from the timestamp: VFR frames can have different presentation intervals.
 
 .. code:: python
 
@@ -58,9 +58,35 @@ Update accesses as follows:
 ``FramePosition.seconds`` also remains a ``float`` convenience property. ``pts`` and
 ``time_base`` forward to its ``Timecode``, and ``str(position)`` formats that timestamp.
 ``frame_num`` is a deprecated alias and emits ``DeprecationWarning``. Position ordering uses
-``frame_number`` within one numbering sequence; equality compares both fields. The old
-``FrameTimecode(value, fps)`` constructor and its frame-rate-based arithmetic have no replacement
-on ``FramePosition``.
+``frame_number`` within one numbering sequence; equality compares both fields.
+
+Existing code can still create a ``FrameTimecode(value, fps)`` and use it as an input, for example
+as ``start_time``, ``end_time`` or ``min_scene_len``. As in v0.7, it is always a time in the source,
+also if it was created from a frame number. It can also be compared with a ``FramePosition``, and
+added to or subtracted from one. The result is a ``FrameTimecode``. The names
+``FrameTimecode`` and ``TimecodePair``, and the property ``VideoStream.base_timecode``, emit
+``DeprecationWarning`` and will be removed in v0.9.
+
+Arithmetic such as ``position + 10`` or ``duration - 1.5``, and comparisons such as
+``position < 100`` or ``position > 1.5``, also continue to work, but they are deprecated. They use
+the nominal frame rate, so the result is an estimate on VFR video. To replace them, use
+``position.timecode.seconds`` or ``position.frame_number``.
+
+A ``FrameDuration`` can be compared with another duration, a number of frames (``int``), or a time in
+seconds (``float`` or ``str``), for example ``(end - start) > 1.5``.
+
+Some v0.7 code must change, because these values have a different type now:
+
+- ``VideoStream.duration`` is a ``Fraction`` or ``None``, so ``video.duration.get_timecode()`` fails.
+  A comparison such as ``video.duration > 100`` now uses seconds, not frames.
+- ``VideoStream.position`` is ``None`` before the first frame is read.
+- ``VideoStream.frame_number`` is the number of the last frame, which starts at 0. In v0.7, it was the
+  quantity of frames read.
+- ``from scenedetect import *`` does not include ``FrameTimecode``. Import it by name.
+- Custom ``VideoStream`` classes must implement ``frame_count`` and ``peek_timecode()``.
+- After a seek, ``position.frame_number`` starts at 0 with ``FrameNumbering.RELATIVE``.
+- A ``FramePosition`` and an equal ``FrameTimecode`` have different hashes, so do not use both types
+  as keys of the same ``dict`` or ``set``.
 
 Frame numbering and seeks
 -------------------------
@@ -91,13 +117,15 @@ The CLI exposes the numbering choice as ``--frame-numbering relative`` or
 Frame-or-time inputs
 --------------------
 
-``TimecodeLike`` now accepts ``int``, ``float``, ``str``, or ``Timecode``.
+``TimecodeLike`` now accepts ``int``, ``float``, ``str``, ``Timecode``, or ``FramePosition``. The
+deprecated ``FrameTimecode`` is also accepted.
 :func:`~scenedetect.common.parse_frame_or_time` preserves the input unit instead of converting
 through a frame rate:
 
 - Integers and digit-only strings, such as ``15`` and ``"15"``, denote frames.
 - Floats, decimal strings, strings ending in ``s``, and clock strings denote seconds.
 - ``Timecode`` inputs use their exact ``pts * time_base`` value.
+- ``FramePosition`` inputs use their timestamp, because frame numbers can restart after a seek.
 
 The parser returns ``int`` for frames or ``Fraction`` for seconds. A bare ``Fraction`` is not a
 ``TimecodeLike`` input; wrap exact seconds in ``Timecode`` when passing them to these APIs.
@@ -108,7 +136,7 @@ Stream metadata and custom integrations
 ``VideoStream.duration`` now returns source duration in seconds as ``Fraction | None``.
 Use ``VideoStream.frame_count`` for the reported total frame count, as ``int | None``.
 Both describe the source independently of the numbering origin. Metadata may be inaccurate
-and may be revised during decoding. ``VideoStream.base_timecode`` has been removed.
+and may be revised during decoding. ``VideoStream.base_timecode`` is deprecated.
 
 Custom detectors now receive ``position: FramePosition`` in ``process_frame()`` and
 ``post_process()``, and return ``list[FramePosition]``. ``post_process()`` receives the exclusive

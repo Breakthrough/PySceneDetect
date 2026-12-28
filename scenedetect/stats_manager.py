@@ -25,10 +25,12 @@ import csv
 import os
 import os.path
 import typing as ty
+import warnings
 from dataclasses import dataclass
 from logging import getLogger
 from pathlib import Path
 
+from scenedetect._frame_timecode import FrameTimecode
 from scenedetect.common import FramePosition, Timecode
 from scenedetect.platform import StrPath
 
@@ -89,6 +91,11 @@ class StatsFileCorrupt(Exception):
 
 # TODO(v1.0): Relax restriction on metric types only being float or int when loading from disk
 # is fully deprecated.
+def _frame_number(frame: int | FramePosition | FrameTimecode) -> int:
+    # TODO(v0.9): Remove `FrameTimecode` with the shim.
+    return frame.frame_number if isinstance(frame, (FramePosition, FrameTimecode)) else frame
+
+
 class StatsManager:
     """Provides a key-value store for frame metrics/calculations which can be used
     for two-pass detection algorithms, as well as saving stats to a CSV file.
@@ -103,8 +110,15 @@ class StatsManager:
     Only metrics consisting of `float` or `int` should be used currently.
     """
 
-    def __init__(self):
-        """Initialize a new StatsManager."""
+    def __init__(self, base_timecode: ty.Any = None):
+        """Initialize a new StatsManager.
+
+        Arguments:
+            base_timecode: [DEPRECATED] Not used.
+        """
+        # TODO(v0.9): Remove with the `FrameTimecode` shim.
+        if base_timecode is not None:
+            warnings.warn("`base_timecode` is not used.", DeprecationWarning, stacklevel=2)
         # Frame metrics keyed by either an `int` frame number.
         self._frame_metrics: dict[int, _FrameStats] = dict()
         self._metric_keys: set[str] = set()
@@ -121,7 +135,7 @@ class StatsManager:
     # TODO(https://scenedetect.com/issues/507): We should support the dictionary protocol instead
     # of using this bespoke interface. It would be useful for Pandas compatibility as well.
     def get_metrics(
-        self, frame: int | FramePosition, metric_keys: ty.Iterable[str]
+        self, frame: int | FramePosition | FrameTimecode, metric_keys: ty.Iterable[str]
     ) -> list[ty.Any]:
         """Return the requested statistics/metrics for a given timecode.
 
@@ -129,25 +143,27 @@ class StatsManager:
             A list containing the requested frame metrics for the given frame number, ordered as
             they are in `metric_keys`.
         """
-        frame_number = frame.frame_number if isinstance(frame, FramePosition) else frame
+        frame_number = _frame_number(frame)
         stats = self._frame_metrics.get(frame_number)
         metrics = stats.metrics if stats is not None else dict()
         return [metrics.get(metric_key) for metric_key in metric_keys]
 
-    def set_metrics(self, frame: int | FramePosition, metric_kv_dict: dict[str, ty.Any]) -> None:
+    def set_metrics(
+        self, frame: int | FramePosition | FrameTimecode, metric_kv_dict: dict[str, ty.Any]
+    ) -> None:
         """Set Metrics: Sets the provided statistics/metrics for a given frame.
 
         Arguments:
             frame: Frame to set metrics for.
             metric_kv_dict: Key value mapping of metrics to their values for `frame`.
         """
-        frame_number = frame.frame_number if isinstance(frame, FramePosition) else frame
+        frame_number = _frame_number(frame)
         stats = self._frame_metrics.get(frame_number)
         if stats is None:
             stats = _FrameStats(metrics=dict())
             self._metrics_updated = True
 
-        if stats.timecode is None and isinstance(frame, FramePosition):
+        if stats.timecode is None and isinstance(frame, (FramePosition, FrameTimecode)):
             stats.timecode = frame.timecode
             self._metrics_updated = True
 
@@ -158,13 +174,15 @@ class StatsManager:
 
         self._frame_metrics[frame_number] = stats
 
-    def metrics_exist(self, frame: int | FramePosition, metric_keys: ty.Iterable[str]) -> bool:
+    def metrics_exist(
+        self, frame: int | FramePosition | FrameTimecode, metric_keys: ty.Iterable[str]
+    ) -> bool:
         """Metrics Exist: Checks if the given metrics/stats exist for the given frame.
 
         Returns:
             bool: True if the given metric keys exist for the frame, False otherwise.
         """
-        frame_number = frame.frame_number if isinstance(frame, FramePosition) else frame
+        frame_number = _frame_number(frame)
         stats = self._frame_metrics.get(frame_number)
         metrics = stats.metrics if stats is not None else dict()
         return all(metric_key in metrics for metric_key in metric_keys)

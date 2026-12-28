@@ -15,6 +15,7 @@ can be used to open a video for a
 :class:`SceneManager <scenedetect.scene_manager.SceneManager>`.
 """
 
+import typing as ty
 import warnings
 from logging import getLogger
 
@@ -231,3 +232,20 @@ def detect(
     if scene_manager.stats_manager is not None and stats_file_path is not None:
         scene_manager.stats_manager.save_to_csv(csv_file=stats_file_path)
     return scene_manager.get_scene_list(start_in_scene=start_in_scene)
+
+
+if ty.TYPE_CHECKING:
+    from scenedetect.common import FrameTimecode as FrameTimecode
+    from scenedetect.common import TimecodePair as TimecodePair
+else:
+
+    def __getattr__(name: str) -> ty.Any:
+        # TODO(v0.9): Remove with the `FrameTimecode` shim. Type checkers must not see this
+        # function, because it hides incorrect names.
+        if name not in ("FrameTimecode", "TimecodePair"):
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        from scenedetect import _frame_timecode, common
+
+        common._warn_deprecated_name(name)
+        pair = tuple[_frame_timecode.FrameTimecode, _frame_timecode.FrameTimecode]
+        return _frame_timecode.FrameTimecode if name == "FrameTimecode" else pair
