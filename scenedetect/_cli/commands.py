@@ -378,6 +378,7 @@ def save_fcp(
             frame_rate=video_stream.frame_rate,
             frame_size=video_stream.frame_size,
             video_name=video_name,
+            source_duration=video_stream.duration,
         )
     elif format == FcpFormat.FCP7:
         write_scene_list_fcp7(
