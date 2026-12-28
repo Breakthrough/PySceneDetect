@@ -46,6 +46,9 @@ from tests.helpers import invoke_cli
 
 SCENEDETECT_CMD = sys.executable + " -m scenedetect"
 
+# This file has 480 frames, but does not contain its duration.
+RAW_H264_VIDEO_PATH = "tests/resources/issue-590-bframes.h264"
+
 ALL_DETECTORS = [
     "detect-content",
     "detect-threshold",
@@ -1507,6 +1510,22 @@ def test_cli_load_scenes_invalid_file(tmp_path: Path, csv_text: str, expected: s
     assert result.returncode != 0
     assert expected in result.stdout
     assert "Traceback" not in result.stdout
+
+
+@pytest.mark.parametrize("backend", ["opencv", "pyav"])
+@pytest.mark.parametrize("time_args, expected_end", [([], "480"), (["time", "-e", "300"], "300")])
+def test_cli_load_scenes_unknown_duration(
+    tmp_path: Path, backend: str, time_args: list[str], expected_end: str
+):
+    """Scenes must not be lost if the video file does not contain its duration."""
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_text("Start Frame\n1\n91\n211\n")
+    args = ["-i", RAW_H264_VIDEO_PATH, "-b", backend, "-o", str(tmp_path)]
+    args += ["load-scenes", "-i", str(scenes), *time_args, "list-scenes", "-f", "out.csv", "-s"]
+    exit_code, output = invoke_cli(args)
+    assert exit_code == 0, output
+    rows = [row.split(",") for row in (tmp_path / "out.csv").read_text().splitlines()[1:]]
+    assert [(row[1], row[4]) for row in rows] == [("1", "90"), ("91", "210"), ("211", expected_end)]
 
 
 def test_cli_load_scenes_round_trip():

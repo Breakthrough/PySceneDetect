@@ -21,7 +21,7 @@ from scenedetect.backends import VideoStreamCv2, VideoStreamMoviePy
 from scenedetect.common import FrameTimecode
 from scenedetect.platform import get_and_create_path
 from scenedetect.scene_manager import CutList, SceneList, get_scenes_from_cuts
-from scenedetect.video_stream import SeekError
+from scenedetect.video_stream import SeekError, VideoStream
 
 logger = logging.getLogger("pyscenedetect")
 
@@ -231,6 +231,16 @@ def _read_scene_starts(context: CliContext) -> list[FrameTimecode]:
     return sorted(scene_starts)
 
 
+def _find_end_of_video(video: VideoStream) -> FrameTimecode:
+    """Read all frames to find the end of a video that has no known duration."""
+    logger.info("The video duration is not known, reading the video to find it...")
+    while video.read(decode=False) is not False:
+        pass
+    end_time = video.position + 1
+    video.reset()
+    return end_time
+
+
 def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
     assert context.video_stream is not None
 
@@ -243,13 +253,15 @@ def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
         start_time = context.start_time
         cut_list = [cut for cut in cut_list if cut > context.start_time]
 
+    end_time = context.end_time
+    if end_time is None and context.duration is not None:
+        end_time = start_time + context.duration
+    # The duration is 0 if the file does not contain it, e.g. if ffmpeg wrote the file to a pipe.
     video_duration = context.video_stream.duration
-    assert video_duration is not None
-    end_time = video_duration
-    if context.end_time is not None:
-        end_time = min(context.end_time, video_duration)
-    elif context.duration is not None:
-        end_time = min(start_time + context.duration, video_duration)
+    if video_duration is not None and video_duration > 0:
+        end_time = video_duration if end_time is None else min(end_time, video_duration)
+    elif end_time is None:
+        end_time = _find_end_of_video(context.video_stream)
 
     cut_list = [cut for cut in cut_list if cut < end_time]
     scene_list = get_scenes_from_cuts(cut_list=cut_list, start_pos=start_time, end_pos=end_time)
