@@ -39,7 +39,7 @@ jobs:
         python-version: ["3.14"]
 
     env:
-      ffmpeg-version: "8.1"
+      ffmpeg-version: "9.1"
 
     steps:
       - uses: actions/checkout@v7.0.1
