@@ -564,6 +564,8 @@ class SceneManager:
 
         frame_queue = queue.Queue(MAX_FRAME_QUEUE_LENGTH)
         self._stop.clear()
+        # Discard any error from a previous call so it is not raised again below.
+        self._exception_info = None
         decode_thread = threading.Thread(
             target=SceneManager._decode_thread,
             args=(self, video, frame_skip, downscale_factor, end_time, frame_queue),

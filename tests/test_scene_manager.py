@@ -17,6 +17,7 @@ which applies SceneDetector algorithms on VideoStream backends.
 
 import pytest
 
+from scenedetect.backends.concat import VideoStreamConcat
 from scenedetect.backends.opencv import VideoStreamCv2
 from scenedetect.common import FrameTimecode
 from scenedetect.detectors import AdaptiveDetector, ContentDetector
@@ -296,3 +297,26 @@ def test_crop_boundary_warning(tmp_path, caplog, crop, warns):
     with caplog.at_level("WARNING", logger="pyscenedetect"):
         sm.detect_scenes(video=video)
     assert any("crop ends outside" in r.getMessage() for r in caplog.records) == warns
+
+
+def test_detect_scenes_after_decode_error(tmp_path, caplog):
+    """An error raised while decoding one video must not be raised again for the next one."""
+    first = tmp_path / "first.avi"
+    second = tmp_path / "second.avi"
+    _write_blank_video(str(first), 64, 48)
+    _write_blank_video(str(second), 64, 48)
+    sm = SceneManager()
+    sm.add_detector(ContentDetector())
+    with VideoStreamConcat([first, second]) as video:
+        # The second file is only opened again once the first one ends, so removing it now makes
+        # the decode thread fail partway through.
+        second.unlink()
+        with pytest.raises(OSError):
+            sm.detect_scenes(video=video)
+    # The error logged by the decode thread is expected (see `no_logs_gte_error`).
+    caplog.clear()
+
+    sm.clear()
+    sm.add_detector(ContentDetector())
+    with VideoStreamCv2(str(first)) as video:
+        assert sm.detect_scenes(video=video) == 3
