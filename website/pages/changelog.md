@@ -27,6 +27,7 @@ Thanks to @Davidvisualstudio007, @EnesSoydan, @rishi02102017, @goranai, @hskl18,
  - [bugfix] Config files are now read as UTF-8 on all platforms, with or without a byte order mark [#633](https://github.com/Breakthrough/PySceneDetect/pull/633)
     - Previously, Windows defaulted to using the system code page on Python <= 3.14, so a config file with non-ASCII text would fail to load depending on the encoding/system locale
     - Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.
+ - [bugfix] `load-scenes` now ignores blank rows, and shows the line number of an invalid row. Previously these gave a traceback
 
 #### API Changes
 

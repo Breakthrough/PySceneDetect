@@ -1461,6 +1461,54 @@ Scene Number,Start Frame
     assert "00:00:03.754,00:00:08.759" in output
 
 
+def _run_scenedetect(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run the CLI in a new process. Use this for tests where an error is expected."""
+    command = [*SCENEDETECT_CMD.split(" "), *args]
+    return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+@pytest.mark.parametrize(
+    "csv_text",
+    [
+        "Start Frame\n1\n20\n\n",
+        "\nStart Frame\n\n1\n  \n20\n",
+        "Timecode List:,00:00:00.792\n\nScene Number,Start Frame\n1,1\n,\n2,20\n",
+    ],
+)
+def test_cli_load_scenes_ignores_blank_rows(tmp_path: Path, csv_text: str):
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_text(csv_text)
+    args = ["-i", DEFAULT_VIDEO_PATH, "-o", str(tmp_path), "load-scenes", "-i", str(scenes)]
+    exit_code, output = invoke_cli(
+        [*args, "time", "-e", "50", "list-scenes", "-f", "out.csv", "-s"]
+    )
+    assert exit_code == 0, output
+    rows = [row.split(",") for row in (tmp_path / "out.csv").read_text().splitlines()[1:]]
+    # Columns: scene number, start frame, start timecode, start seconds, end frame, ...
+    assert [(row[1], row[4]) for row in rows] == [("1", "19"), ("20", "50")]
+
+
+@pytest.mark.parametrize(
+    "csv_text, expected",
+    [
+        ("", "no column with the name `Start Frame`"),
+        ("1\n", "no column with the name `Start Frame`"),
+        ("Start Frame\n1\n\n0\n", "line 4 has an invalid value"),
+        ("Start Frame\n1\nabc\n", "line 3 has an invalid value"),
+        ("Scene Number,Start Frame\n1,1\n2\n", "line 3 has an invalid value"),
+        ("Scene Number,Start Frame\n1,1\n2,\n", "line 3 has an invalid value"),
+    ],
+)
+def test_cli_load_scenes_invalid_file(tmp_path: Path, csv_text: str, expected: str):
+    """An invalid file must give a clear error and not a traceback."""
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_text(csv_text)
+    result = _run_scenedetect("-i", DEFAULT_VIDEO_PATH, "load-scenes", "-i", str(scenes))
+    assert result.returncode != 0
+    assert expected in result.stdout
+    assert "Traceback" not in result.stdout
+
+
 def test_cli_load_scenes_round_trip():
     """Verify we can use `load-scenes` and get the same scenes as output with `list-scenes`."""
     scenes_csv = """

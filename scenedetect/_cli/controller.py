@@ -13,7 +13,6 @@
 
 import csv
 import logging
-import os
 import time
 import warnings
 
@@ -54,7 +53,11 @@ def run_scenedetect(context: CliContext) -> bool:
         logger.info("Skipping detection, loading scenes from: %s", context.load_scenes_input)
         if context.stats_file_path:
             logger.warning("WARNING: -s/--stats will be ignored due to load-scenes.")
-        scenes, cuts = _load_scenes(context)
+        try:
+            scenes, cuts = _load_scenes(context)
+        except _InvalidSceneFile as ex:
+            logger.critical("Failed to load scenes from %s: %s", context.load_scenes_input, ex)
+            return False
         scenes = _postprocess_scene_list(context, scenes)
         logger.info("Loaded %d scenes.", len(scenes))
     else:
@@ -187,50 +190,68 @@ def _save_stats(context: CliContext) -> None:
         logger.debug("No frame metrics updated, skipping update of the stats file.")
 
 
-def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
+class _InvalidSceneFile(Exception):
+    """The `load-scenes` input file is not valid."""
+
+
+def _read_scene_starts(context: CliContext) -> list[FrameTimecode]:
+    """Read the start of each scene from the `load-scenes` input file.
+
+    Raises:
+        _InvalidSceneFile: The start column is missing, or a row is not valid.
+    """
     assert context.load_scenes_input
     assert context.load_scenes_column_name is not None
     assert context.video_stream is not None
-    assert os.path.exists(context.load_scenes_input)
-
-    video_stream = context.video_stream
+    column = context.load_scenes_column_name
+    frame_rate = context.video_stream.frame_rate
+    scene_starts = []
     with open(context.load_scenes_input) as input_file:
-        file_reader = csv.reader(input_file)
-        csv_headers = next(file_reader)
-        if context.load_scenes_column_name not in csv_headers:
-            csv_headers = next(file_reader)
-        # Check to make sure column headers are present and then load the data.
-        if context.load_scenes_column_name not in csv_headers:
-            raise ValueError("specified column header for scene start is not present")
-        col_idx = csv_headers.index(context.load_scenes_column_name)
+        reader = csv.reader(input_file)
+        # Ignore blank rows. These are common in files that were edited by hand.
+        rows = (row for row in reader if any(cell.strip() for cell in row))
+        # The column names are in the first row, or in the second row if there is a cutting list.
+        headers = next(rows, [])
+        if column not in headers:
+            headers = next(rows, [])
+        if column not in headers:
+            raise _InvalidSceneFile(f"there is no column with the name `{column}`.")
+        column_index = headers.index(column)
+        for row in rows:
+            value = row[column_index].strip() if column_index < len(row) else ""
+            try:
+                # Assume other columns are in seconds except frame numbers. Frame numbers start from
+                # index 1 in the CLI output so we correct for that.
+                timecode = int(value) - 1 if value.isdigit() else value
+                scene_starts.append(FrameTimecode(timecode, fps=frame_rate))
+            except ValueError as ex:
+                raise _InvalidSceneFile(
+                    f"line {reader.line_num} has an invalid value for `{column}`: `{value}`."
+                ) from ex
+    return sorted(scene_starts)
 
-        def calculate_timecode(value: str) -> FrameTimecode:
-            # Assume other columns are in seconds except frame numbers.
-            if value.isdigit():
-                # Frame numbers start from index 1 in the CLI output so we correct for that.
-                return FrameTimecode(int(value) - 1, fps=video_stream.frame_rate)
-            return FrameTimecode(value, fps=video_stream.frame_rate)
 
-        cut_list = sorted(calculate_timecode(row[col_idx]) for row in file_reader)
-        # `SceneDetector` works on cuts, so we have to skip the first scene and place the first
-        # cut point where the next scenes starts.
-        if cut_list:
-            cut_list = cut_list[1:]
+def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
+    assert context.video_stream is not None
 
-        start_time = context.video_stream.base_timecode
-        if context.start_time is not None:
-            start_time = context.start_time
-            cut_list = [cut for cut in cut_list if cut > context.start_time]
+    # `SceneDetector` works on cuts, so we have to skip the first scene and place the first cut
+    # point where the next scenes starts.
+    cut_list = _read_scene_starts(context)[1:]
 
-        video_duration = context.video_stream.duration
-        assert video_duration is not None
-        end_time = video_duration
-        if context.end_time is not None:
-            end_time = min(context.end_time, video_duration)
-        elif context.duration is not None:
-            end_time = min(start_time + context.duration, video_duration)
+    start_time = context.video_stream.base_timecode
+    if context.start_time is not None:
+        start_time = context.start_time
+        cut_list = [cut for cut in cut_list if cut > context.start_time]
 
-        cut_list = [cut for cut in cut_list if cut < end_time]
-        scene_list = get_scenes_from_cuts(cut_list=cut_list, start_pos=start_time, end_pos=end_time)
+    video_duration = context.video_stream.duration
+    assert video_duration is not None
+    end_time = video_duration
+    if context.end_time is not None:
+        end_time = min(context.end_time, video_duration)
+    elif context.duration is not None:
+        end_time = min(start_time + context.duration, video_duration)
 
-        return (scene_list, cut_list)
+    cut_list = [cut for cut in cut_list if cut < end_time]
+    scene_list = get_scenes_from_cuts(cut_list=cut_list, start_pos=start_time, end_pos=end_time)
+
+    return (scene_list, cut_list)
