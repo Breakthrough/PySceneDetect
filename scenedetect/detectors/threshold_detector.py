@@ -103,10 +103,20 @@ class ThresholdDetector(SceneDetector):
             "frame": None,  # FrameTimecode where the last detected fade is
             "type": None,  # type of fade, can be either 'in' or 'out'
         }
-        self._metric_keys = [ThresholdDetector.THRESHOLD_VALUE_KEY]
+        self._fade_length = 0
+
+    @property
+    def event_buffer_length(self) -> int:
+        # A fade can last arbitrarily long. Its split point is unknown until the fade-in.
+        return self._fade_length
+
+    @property
+    def _brightness_metric_key(self) -> str:
+        """The brightness column is independent of any additional subclass metrics."""
+        return self.THRESHOLD_VALUE_KEY
 
     def get_metrics(self) -> list[str]:
-        return self._metric_keys
+        return [self._brightness_metric_key]
 
     def process_frame(
         self, timecode: FrameTimecode, frame_img: numpy.ndarray
@@ -126,18 +136,11 @@ class ThresholdDetector(SceneDetector):
 
         cuts: list[FrameTimecode] = []
 
-        # The metric used here to detect scene breaks is the percent of pixels
-        # less than or equal to the threshold; however, since this differs on
-        # user-supplied values, we supply the average pixel intensity as this
-        # frame metric instead (to assist with manually selecting a threshold)
-        if (self.stats_manager is not None) and (
-            self.stats_manager.metrics_exist(timecode, self._metric_keys)
-        ):
-            frame_avg = self.stats_manager.get_metrics(timecode, self._metric_keys)[0]
-        else:
-            frame_avg = numpy.mean(frame_img)
-            if self.stats_manager is not None:
-                self.stats_manager.set_metrics(timecode, {self._metric_keys[0]: frame_avg})
+        # StatsManager keys do not identify the crop, interpolation or effective scale.
+        # Always measure the actual input, even when reusing stats from a previous pass.
+        frame_avg = numpy.mean(frame_img)
+        if self.stats_manager is not None:
+            self.stats_manager.set_metrics(timecode, {self._brightness_metric_key: frame_avg})
 
         if self.processed_frame:
             if self.last_fade["type"] == "in" and (
@@ -179,6 +182,7 @@ class ThresholdDetector(SceneDetector):
             else:
                 faded_out = frame_avg >= self.threshold
             self.last_fade["type"] = "out" if faded_out else "in"
+        self._fade_length = self._fade_length + 1 if self.last_fade["type"] == "out" else 0
         self.processed_frame = True
         return cuts
 

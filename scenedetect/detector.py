@@ -40,6 +40,13 @@ class SceneDetector(ABC):
     This API is not yet stable and subject to change.
     """
 
+    downscale: int | None = None
+    """Preferred downscale factor when :attr:`SceneManager.auto_downscale
+    <scenedetect.scene_manager.SceneManager.auto_downscale>` is enabled. Use ``None`` to
+    scale based on the cropped video resolution, ``1`` for the original cropped frame,
+    or a larger integer for a fixed factor. Set this on the class or on an instance
+    before detection. A manual factor on the scene manager overrides this preference."""
+
     def __init__(self):
         self._stats_manager: StatsManager | None = None
 
@@ -53,7 +60,8 @@ class SceneDetector(ABC):
 
         Arguments:
             timecode: Timecode corresponding to the frame being processed.
-            frame_img: Video frame as a 24-bit BGR image.
+            frame_img: Video frame as a 24-bit BGR image. Treat as read-only since detectors
+                using the same scale share the image.
 
         Returns:
            List of timecodes where scene cuts have been detected, if any.
@@ -74,8 +82,9 @@ class SceneDetector(ABC):
 
     @property
     def event_buffer_length(self) -> int:
-        """The amount of frames a given event can be buffered for, in time. This must be set to the
-        amount of frames a detector might emit an event in the past."""
+        """Number of processed frames to retain for future callbacks. The scene manager
+        checks this after each frame, so detectors can extend the history while an event
+        is pending and release it once the event has been reported."""
         return 0
 
     # Frame Stats/Metrics
