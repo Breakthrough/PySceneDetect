@@ -902,6 +902,73 @@ def test_cli_split_video_empty_args_use_defaults(
     assert ffmpeg_args == [expected_args] * 3
 
 
+_STREAM_ARGS = "-map 0:v:0 -map 0:a? -map 0:s?"
+
+
+@pytest.mark.parametrize(
+    ("config", "args", "expected_args"),
+    [
+        ("high-quality = yes", [], f"{_STREAM_ARGS} -c:v libx264 -preset slow -crf 17 -c:a aac"),
+        ("rate-factor = 30", [], f"{_STREAM_ARGS} -c:v libx264 -preset veryfast -crf 30 -c:a aac"),
+        ("rate-factor = 0", [], f"{_STREAM_ARGS} -c:v libx264 -preset veryfast -crf 0 -c:a aac"),
+        ("preset = medium", [], f"{_STREAM_ARGS} -c:v libx264 -preset medium -crf 22 -c:a aac"),
+        (
+            "high-quality = yes\nrate-factor = 20",
+            [],
+            f"{_STREAM_ARGS} -c:v libx264 -preset slow -crf 20 -c:a aac",
+        ),
+        ("copy = yes", [], f"{_STREAM_ARGS} -c:v copy -c:a copy"),
+        ("mkvmerge = yes", [], "mkvmerge"),
+        # Options on the command line override all encoder settings in the config file.
+        ("high-quality = yes", ["--copy"], f"{_STREAM_ARGS} -c:v copy -c:a copy"),
+        ("mkvmerge = yes", ["-hq"], f"{_STREAM_ARGS} -c:v libx264 -preset slow -crf 17 -c:a aac"),
+        ("", ["-crf", "0"], f"{_STREAM_ARGS} -c:v libx264 -preset veryfast -crf 0 -c:a aac"),
+    ],
+)
+def test_cli_split_video_config_settings(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    config: str,
+    args: list[str],
+    expected_args: str,
+):
+    """Encoder settings in the config file must have an effect."""
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text(f"[split-video]\n{config}\n")
+    used, checked = [], []
+
+    def split_video_ffmpeg(**kwargs):
+        used.append(kwargs["arg_override"])
+        return 0
+
+    def split_video_mkvmerge(**kwargs):
+        used.append("mkvmerge")
+        return 0
+
+    monkeypatch.setattr(
+        "scenedetect._cli.check_split_video_requirements",
+        lambda use_mkvmerge: checked.append(use_mkvmerge),
+    )
+    monkeypatch.setattr("scenedetect._cli.commands.split_video_ffmpeg", split_video_ffmpeg)
+    monkeypatch.setattr("scenedetect._cli.commands.split_video_mkvmerge", split_video_mkvmerge)
+    command = ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH, "time", "-e", "1"]
+    exit_code, output = invoke_cli([*command, DEFAULT_DETECTOR, "split-video", *args])
+    assert exit_code == 0, output
+    assert used == [expected_args]
+    assert checked == [expected_args == "mkvmerge"]
+
+
+@pytest.mark.parametrize("setting", ["preset = slow", "rate-factor = 0", "args = -c:v libx265"])
+def test_cli_split_video_config_conflict(tmp_path: Path, setting: str):
+    """`copy` cannot be used with an encoder setting that is also in the config file."""
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text(f"[split-video]\ncopy = yes\n{setting}\n")
+    command = ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH, DEFAULT_DETECTOR, "split-video"]
+    exit_code, output = invoke_cli(command)
+    assert exit_code == 2, output
+    assert "cannot be used with copy" in output
+
+
 @pytest.mark.skipif(condition=not is_mkvmerge_available(), reason="mkvmerge is not available")
 def test_cli_split_video_mkvmerge(tmp_path: Path):
     """Test `split-video` command using mkvmerge."""

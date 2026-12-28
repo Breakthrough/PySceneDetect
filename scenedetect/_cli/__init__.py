@@ -1353,7 +1353,6 @@ def split_video_command(
     assert isinstance(ctx, CliContext)
 
     check_not_stdin(ctx, "split-video")
-    check_split_video_requirements(use_mkvmerge=mkvmerge)
     assert ctx.video_stream is not None
     if "%" in ctx.video_stream.path or "://" in ctx.video_stream.path:
         error = "The split-video command is incompatible with image sequences/URLs."
@@ -1364,13 +1363,20 @@ def split_video_command(
 
     # Overwrite flags if no encoder flags/options were set via the CLI to avoid conflicting options
     # (e.g. `--copy` should override any `high-quality = yes` setting in the config file).
-    if not (mkvmerge or copy or high_quality or args or rate_factor or preset):
+    if not (mkvmerge or copy or high_quality or args or rate_factor is not None or preset):
         mkvmerge = ctx.config.get_value("split-video", "mkvmerge")
         copy = ctx.config.get_value("split-video", "copy")
         high_quality = ctx.config.get_value("split-video", "high-quality")
-        rate_factor = ctx.config.get_value("split-video", "rate-factor")
-        preset = ctx.config.get_value("split-video", "preset")
-        args = ctx.config.get_value("split-video", "args")
+        # Only use these options if the config file sets them. The default values conflict with
+        # `copy` and `mkvmerge`, and override `high-quality`.
+        if not ctx.config.is_default("split-video", "rate-factor"):
+            rate_factor = ctx.config.get_value("split-video", "rate-factor")
+        if not ctx.config.is_default("split-video", "preset"):
+            preset = ctx.config.get_value("split-video", "preset")
+        if not ctx.config.is_default("split-video", "args"):
+            args = ctx.config.get_value("split-video", "args")
+
+    check_split_video_requirements(use_mkvmerge=mkvmerge)
 
     # Disallow certain combinations of options.
     if mkvmerge or copy:
@@ -1384,7 +1390,7 @@ def split_video_command(
             raise click.BadParameter(
                 f"args (-a) cannot be used with {command}", param_hint="split-video"
             )
-        if rate_factor:
+        if rate_factor is not None:
             raise click.BadParameter(
                 f"rate-factor (crf) cannot be used with {command}", param_hint="split-video"
             )
