@@ -47,6 +47,7 @@ from scenedetect.detectors import (
     HistogramDetector,
     ThresholdDetector,
 )
+from scenedetect.output import _parse_edl_start_timecode
 from scenedetect.platform import get_cv2_imwrite_params, get_system_version_info
 
 PROGRAM_VERSION = scenedetect_pkg.__version__
@@ -1639,6 +1640,15 @@ def save_images_command(
         raise click.BadParameter("\n".join(error_strs), param_hint="save-images")
     output = ctx.config.get_value("save-images", "output", output)
 
+    if frame_margin is not None:
+        try:
+            TimecodeValue(frame_margin)
+        except ValueError as ex:
+            raise click.BadParameter(
+                "Frame margin must be in frames (1), seconds (0.1s), or HH:MM:SS.",
+                param_hint="-m/--frame-margin",
+            ) from ex
+
     # -n/--num-images and -i/--interval are mutually exclusive. If neither is set, use the
     # config file, where only one of them may be set.
     if num_images is not None and interval is not None:
@@ -1839,12 +1849,20 @@ def save_edl_command(
     ctx = ctx.obj
     assert isinstance(ctx, CliContext)
 
+    start_timecode = ctx.config.get_value("save-edl", "start-timecode", start_timecode)
+    if start_timecode is not None and start_timecode.strip():
+        assert ctx.video_stream is not None
+        try:
+            _parse_edl_start_timecode(start_timecode, ctx.video_stream.frame_rate)
+        except ValueError as ex:
+            raise click.BadParameter(str(ex), param_hint="--start-timecode") from ex
+
     save_edl_args = {
         "filename": ctx.config.get_value("save-edl", "filename", filename),
         "title": ctx.config.get_value("save-edl", "title", title),
         "reel": ctx.config.get_value("save-edl", "reel", reel),
         "output": ctx.config.get_value("save-edl", "output", output),
-        "start_timecode": ctx.config.get_value("save-edl", "start-timecode", start_timecode),
+        "start_timecode": start_timecode,
     }
     ctx.add_command(cli_commands.save_edl, save_edl_args)
 

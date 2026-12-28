@@ -30,6 +30,7 @@ Thanks to @Davidvisualstudio007, @EnesSoydan, @rishi02102017, @goranai, @hskl18,
  - [bugfix] `load-scenes` now ignores blank rows, and shows the line number of an invalid row. Previously these gave a traceback
  - [bugfix] `load-scenes` no longer loses all scenes after the first if the video file does not contain its duration, e.g. if ffmpeg wrote it to a pipe
  - [bugfix] `split-video --expand` no longer makes the last clip empty if the video file does not contain its duration
+ - [bugfix] Invalid values for `save-images --frame-margin` and `save-edl --start-timecode` now give a usage error before detection starts, instead of a traceback after it
 
 #### API Changes
 
