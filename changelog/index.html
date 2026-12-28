@@ -1125,10 +1125,15 @@
 <li>[bugfix] The default <code>merge</code> filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly <code>min-scene-len</code> later <a href="https://github.com/Breakthrough/PySceneDetect/issues/645">#645</a></li>
 <li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run. It is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
 <li>[bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut</li>
+<li>[bugfix] <code>save-html</code> no longer fails with an error when there are no scenes to write <a href="https://github.com/Breakthrough/PySceneDetect/issues/653">#653</a></li>
+<li>[bugfix] <code>save-edl</code> timecodes are no longer one frame early at frame rates with no nominal rate, such as 12.5 fps or the average rate of a VFR video <a href="https://github.com/Breakthrough/PySceneDetect/issues/647">#647</a></li>
+<li>[bugfix] <code>save-fcp --format fcpx</code> now writes the full duration of the source video for the asset, and the first clip now starts at 0 on the timeline. Previously, both were wrong when only part of a video was processed <a href="https://github.com/Breakthrough/PySceneDetect/issues/658">#658</a></li>
 </ul>
 <h4 id="api-changes_5">API Changes</h4>
 <ul>
 <li>[bugfix] <code>TransnetV2Detector</code> no longer drops the first cut of a video, or the last cut of a merged group at the end of a video, when <code>min_scene_len</code> is more than 0. A cut exactly <code>min_scene_len</code> after the last one is also kept when the length is given in seconds <a href="https://github.com/Breakthrough/PySceneDetect/issues/652">#652</a></li>
+<li>[feature] Add <code>source_duration</code> argument to <code>write_scene_list_fcpx()</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/658">#658</a></li>
+<li>[bugfix] <code>FrameTimecode.seconds</code> now returns a <code>float</code> for timecode strings with whole seconds, such as <code>"00:00:10"</code>. Previously, it returned an <code>int</code> <a href="https://github.com/Breakthrough/PySceneDetect/pull/660">#660</a></li>
 </ul>
 <h3 id="pyscenedetect-08-tbd">PySceneDetect 0.8 (TBD)</h3>
 <p>Major breaking release that overhauls how time is managed. Rather than assigning each frame a point in time, we will now represent the presenation time, duration, and ordinal of a given frame. We will also align on a policy for how we deal with non-monotonic frame delivery from backends.</p>
