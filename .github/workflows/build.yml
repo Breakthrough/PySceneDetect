@@ -41,6 +41,8 @@ jobs:
     # workflow author, who then gets emailed when a fork's nightly build fails.
     if: github.repository_owner == 'Breakthrough' || github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
+    # The slowest normal job takes 11 minutes. The default limit is 6 hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
