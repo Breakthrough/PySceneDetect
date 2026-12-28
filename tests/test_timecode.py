@@ -256,6 +256,18 @@ def test_get_seconds():
     assert FrameTimecode(timecode="00:01:00.000", fps=1.0).seconds, pytest.approx(60.0)
 
 
+@pytest.mark.parametrize(
+    "timecode,expected",
+    [("00:00:10", 10.0), ("1:05", 65.0), ("01:00:00", 3600.0), ("00:00:10.5", 10.5)],
+)
+def test_timecode_string_seconds_is_float(timecode: str, expected: float):
+    """Whole-second timecode strings give float seconds, which read back as seconds."""
+    time = FrameTimecode(timecode, fps=25.0)
+    assert isinstance(time.seconds, float)
+    assert time.seconds == pytest.approx(expected)
+    assert FrameTimecode(time.seconds, fps=25.0) == time
+
+
 def test_get_timecode():
     """Test FrameTimecode get_timecode() method."""
     assert FrameTimecode(timecode=1.0, fps=1.0).get_timecode() == "00:00:01.000"
