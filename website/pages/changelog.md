@@ -29,6 +29,7 @@ Thanks to @Davidvisualstudio007, @EnesSoydan, @rishi02102017, @goranai, @hskl18,
     - Non-ASCII text saved in a different encoding (e.g. ANSI on Windows) now fails to load. The config file can be saved as UTF-8 to resolve this.
  - [bugfix] `load-scenes` now ignores blank rows, and shows the line number of an invalid row. Previously these gave a traceback
  - [bugfix] `load-scenes` no longer loses all scenes after the first if the video file does not contain its duration, e.g. if ffmpeg wrote it to a pipe
+ - [bugfix] `split-video --expand` no longer makes the last clip empty if the video file does not contain its duration
 
 #### API Changes
 

@@ -254,15 +254,14 @@ def split_video(
     assert context.video_stream is not None
 
     if expand and scenes:
+        end = scenes[-1][1]
+        # The duration is 0 if the file does not contain it, e.g. if ffmpeg wrote it to a pipe.
         video_duration = context.video_stream.duration
-        if video_duration is None:
-            logger.warning("Cannot --expand: video duration is unavailable for this stream.")
-        else:
-            scenes = expand_scenes_to_bounds(
-                scenes,
-                start=context.video_stream.base_timecode,
-                end=video_duration,
-            )
+        if video_duration is not None and video_duration > 0:
+            end = max(end, video_duration)
+        elif context.end_time is not None or context.duration is not None:
+            logger.warning("Cannot --expand the last scene: the video duration is not known.")
+        scenes = expand_scenes_to_bounds(scenes, start=context.video_stream.base_timecode, end=end)
 
     if use_mkvmerge:
         name_format = name_format.removesuffix("-$SCENE_NUMBER")

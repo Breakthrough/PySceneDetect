@@ -1464,6 +1464,24 @@ Scene Number,Start Frame
     assert "00:00:03.754,00:00:08.759" in output
 
 
+@pytest.mark.skipif(condition=not is_ffmpeg_available(), reason="ffmpeg is not available")
+@pytest.mark.parametrize("time_args, expected_end", [([], 480), (["time", "-e", "300"], 300)])
+def test_cli_split_video_expand_unknown_duration(
+    monkeypatch: pytest.MonkeyPatch, time_args: list[str], expected_end: int
+):
+    """The last scene must not become empty if the video file does not contain its duration."""
+    split_scenes = []
+    monkeypatch.setattr(
+        "scenedetect._cli.commands.split_video_ffmpeg",
+        lambda **kwargs: split_scenes.extend(kwargs["scene_list"]),
+    )
+    args = ["-i", RAW_H264_VIDEO_PATH, *time_args, "detect-content", "split-video", "--expand"]
+    exit_code, output = invoke_cli(args)
+    assert exit_code == 0, output
+    assert split_scenes[0][0].frame_num == 0
+    assert split_scenes[-1][0].frame_num < split_scenes[-1][1].frame_num == expected_end
+
+
 def _run_scenedetect(*args: str) -> subprocess.CompletedProcess[str]:
     """Run the CLI in a new process. Use this for tests where an error is expected."""
     command = [*SCENEDETECT_CMD.split(" "), *args]
