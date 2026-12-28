@@ -177,6 +177,7 @@ def write_manifests(staging: Path, portable_zip: Path, msi: Path) -> None:
     sums_path.write_text(
         f"{msi_digest}  {msi.name}\n{portable_digest}  {portable_zip.name}\n",
         encoding="utf-8",
+        newline="\n",
     )
     print(f"Wrote {manifest_path.name}")
     print(f"Wrote {sums_path.name}")
