@@ -80,8 +80,9 @@ import sys
 import threading
 import typing as ty
 import warnings
+from collections import deque
+from itertools import chain
 
-import cv2
 import numpy as np
 
 from scenedetect.common import (
@@ -119,18 +120,14 @@ PROGRESS_BAR_DESCRIPTION = "  Detected: %d | Progress"
 
 
 def compute_downscale_factor(frame_width: int, effective_width: int = DEFAULT_MIN_WIDTH) -> float:
-    """Get the optimal default downscale factor based on a video's resolution (currently only
-    the width in pixels is considered).
-
-    The resulting effective width of the video will be between frame_width and 1.5 * frame_width
-    pixels (e.g. if frame_width is 200, the range of effective widths will be between 200 and 300).
+    """Get the downscale factor that reduces a frame dimension to `effective_width`.
 
     Arguments:
         frame_width: Actual width of the video frame in pixels.
         effective_width: Desired minimum width in pixels.
 
     Returns:
-        int: The default downscale factor to use to achieve at least the target effective_width.
+        The downscale factor, which may be fractional, or 1 for smaller frames.
     """
     assert frame_width > 0 and effective_width > 0
     if frame_width < effective_width:
@@ -256,8 +253,9 @@ class SceneManager:
         self._exception_info = None
         self._stop = threading.Event()
 
-        self._frame_buffer: list[tuple[FrameTimecode, np.ndarray]] = []
-        self._frame_buffer_size = 0
+        # One history per scale. Group each sample with the skipped images that follow it
+        # so event_buffer_length counts detector calls even if frame_skip changes.
+        self._frame_buffers: dict[float, deque[list[tuple[FrameTimecode, np.ndarray]]]] = {}
         self._crop = None
 
     @property
@@ -305,8 +303,8 @@ class SceneManager:
 
     @property
     def downscale(self) -> int:
-        """Factor to downscale each frame by. Will always be >= 1, where 1
-        indicates no scaling. Will be ignored if auto_downscale=True."""
+        """Downscale factor for all detectors when :attr:`auto_downscale` is False.
+        Set to 1 to disable downscaling. Ignored when :attr:`auto_downscale` is True."""
         return self._downscale
 
     @downscale.setter
@@ -323,9 +321,10 @@ class SceneManager:
 
     @property
     def auto_downscale(self) -> bool:
-        """If set to True, will automatically downscale based on video frame size.
-
-        Overrides `downscale` if set."""
+        """If True (default), use each detector's
+        :attr:`~scenedetect.detector.SceneDetector.downscale` preference, choosing a factor
+        based on the cropped frame size if unspecified.
+        If False, :attr:`downscale` overrides all detector preferences."""
         return self._auto_downscale
 
     @auto_downscale.setter
@@ -347,8 +346,6 @@ class SceneManager:
 
         self._detector_list.append(detector)
 
-        self._frame_buffer_size = max(detector.event_buffer_length, self._frame_buffer_size)
-
     def get_num_detectors(self) -> int:
         """Get number of registered scene detectors added via add_detector."""
         return len(self._detector_list)
@@ -356,10 +353,8 @@ class SceneManager:
     def clear(self) -> None:
         """Clear all cuts/scenes and resets the SceneManager's position.
 
-        Any statistics generated are still saved in the StatsManager object passed to the
-        SceneManager's constructor, and thus, subsequent calls to detect_scenes, using the same
-        frame source seeked back to the original time (or beginning of the video) will use the
-        cached frame metrics that were computed and saved in the previous call to detect_scenes.
+        Statistics are retained in the StatsManager passed to the SceneManager's constructor.
+        A subsequent detection pass can replace measurements for the same frames and keys.
         """
         self._cutting_list.clear()
         self._last_pos = None
@@ -370,6 +365,7 @@ class SceneManager:
     def clear_detectors(self) -> None:
         """Remove all scene detectors added to the SceneManager via add_detector()."""
         self._detector_list.clear()
+        self._frame_buffers.clear()
 
     def get_scene_list(self, start_in_scene: bool = False) -> SceneList:
         """Return a list of tuples of start/end FrameTimecodes for each detected scene.
@@ -405,37 +401,99 @@ class SceneManager:
         # Ensure all cuts are unique by using a set to remove all duplicates.
         return [cut for cut in sorted(set(self._cutting_list))]
 
+    def _get_downscale_factors(self, frame_size: tuple[int, int]) -> list[float]:
+        """Resolve factors in detector order, once per call to detect_scenes."""
+        default = (
+            compute_downscale_factor(max(frame_size)) if self.auto_downscale else self.downscale
+        )
+        factors: list[float] = []
+        metric_factors: dict[str, float] = {}
+        for detector in self._detector_list:
+            preference = getattr(detector, "downscale", None) if self.auto_downscale else None
+            if preference is not None and (
+                not isinstance(preference, int) or isinstance(preference, bool) or preference < 1
+            ):
+                raise ValueError("Detector downscale must be a positive integer or None.")
+            factor = default if preference is None else preference
+            if self._stats_manager is not None:
+                for key in detector.get_metrics():
+                    previous = metric_factors.setdefault(key, factor)
+                    if previous != factor:
+                        raise ValueError(
+                            f"Metric {key!r} has conflicting downscale factors "
+                            f"{previous} and {factor}. Use one scale or separate StatsManagers."
+                        )
+            factors.append(factor)
+            logger.debug(
+                "%s processing resolution: %d x %d, downscale: %1.1f",
+                type(detector).__name__,
+                max(1, round(frame_size[0] / factor)),
+                max(1, round(frame_size[1] / factor)),
+                factor,
+            )
+        return factors
+
+    def _downscale_frame(self, frame_im: np.ndarray, factor: float) -> np.ndarray:
+        """Resize in either the decode thread or the detection thread for mixed scales."""
+        if factor <= 1:
+            return frame_im
+        # Both paths need OpenCV, but importing this module should not require it.
+        import cv2
+
+        return cv2.resize(
+            frame_im,
+            (max(1, round(frame_im.shape[1] / factor)), max(1, round(frame_im.shape[0] / factor))),
+            interpolation=self._interpolation.value,
+        )
+
+    def _record_cuts(
+        self,
+        cuts: list[FrameTimecode],
+        factor: float,
+        callback: ty.Callable[[np.ndarray, FrameTimecode], None] | None,
+    ) -> None:
+        """Dispatch cuts before releasing history, including cuts emitted at end of input."""
+        self._cutting_list.extend(cuts)
+        if callback is not None:
+            for cut in cuts:
+                for position, frame in chain.from_iterable(reversed(self._frame_buffers[factor])):
+                    if cut == position:
+                        callback(frame, position)
+                        break
+                else:
+                    logger.warning(
+                        "No frame for cut at %s. Check the detector's event_buffer_length.",
+                        cut,
+                    )
+
     def _process_frame(
         self,
         position: FrameTimecode,
-        frame_im: np.ndarray,
+        frames: dict[float, np.ndarray],
+        downscale_factors: list[float],
+        keep_history: bool,
         callback: ty.Callable[[np.ndarray, FrameTimecode], None] | None = None,
     ) -> bool:
         """Add any cuts detected with the current frame to the cutting list. Returns True if any new
         cuts were detected, False otherwise."""
         new_cuts = False
-        # TODO(https://scenedetect.com/issues/283): This breaks with AdaptiveDetector as cuts differ
-        # from the frame number being processed. Allow detectors to specify the max frame lookahead
-        # they require (i.e. any event will never be more than N frames behind the current one).
-        self._frame_buffer.append((position, frame_im))
-        # frame_buffer[-1] is current frame, -2 is one behind, etc
-        # so index based on cut frame should be [event_frame - (frame_num + 1)]
-        self._frame_buffer = self._frame_buffer[-(self._frame_buffer_size + 1) :]
-        for detector in self._detector_list:
-            cuts = detector.process_frame(position, frame_im)
-            self._cutting_list += cuts
-            new_cuts |= bool(cuts)
-            if callback:
-                for cut in cuts:
-                    for position, frame in self._frame_buffer:
-                        if cut == position:
-                            callback(frame, position)
+        # Even an immediate detector can report the last frame from post_process().
+        minimum_history = int(callback is not None)
+        history_sizes: dict[float, int] = {}
+        for detector, factor in zip(self._detector_list, downscale_factors, strict=True):
+            cuts = detector.process_frame(position, frames[factor])
+            if cuts:
+                self._record_cuts(cuts, factor, callback)
+                new_cuts = True
+            if keep_history:
+                history_sizes[factor] = max(
+                    history_sizes.get(factor, minimum_history), detector.event_buffer_length
+                )
+        for factor, size in history_sizes.items():
+            history = self._frame_buffers[factor]
+            while len(history) > size:
+                history.popleft()
         return new_cuts
-
-    def _post_process(self, timecode: FrameTimecode) -> None:
-        """Add remaining cuts to the cutting list, after processing the last frame."""
-        for detector in self._detector_list:
-            self._cutting_list += detector.post_process(timecode)
 
     def stop(self) -> None:
         """Stop the current :meth:`detect_scenes` call, if any. Thread-safe."""
@@ -470,17 +528,23 @@ class SceneManager:
                 where N is frame_skip, processing only 1/N+1 percent of the video,
                 speeding up the detection time at the expense of accuracy).
                 `frame_skip` **must** be 0 (the default) when using a StatsManager.
+                When buffering callbacks, skipped frames are decoded but are not passed
+                to detectors, since a delayed cut can fall between sampled frames.
             show_progress: If True, and the ``tqdm`` module is available, displays
                 a progress bar with the progress, framerate, and expected time to
                 complete processing the video frame source.
-            callback: If set, called after each scene/event detected.
+            callback: If set, called with the cut frame at the emitting detector's
+                processing resolution and its timecode. Treat the image as read-only.
+                Detectors and callbacks at the same scale share it. Call ``frame.copy()``
+                before editing it. Different scales are computed independently.
             frame_source: [DEPRECATED] DO NOT USE. For compatibility with previous version.
                 :meta private:
         Returns:
             int: Number of frames read and processed from the frame source.
         Raises:
-            ValueError: `frame_skip` **must** be 0 (the default) if the SceneManager
-                was constructed with a StatsManager object.
+            ValueError: In automatic mode, a detector's downscale factor must be a positive
+                integer or None. With a StatsManager, `frame_skip` must be 0 and detectors
+                sharing a metric key must use the same effective downscale factor.
         """
         # TODO(v0.8): Remove `frame_source` entirely; the `DeprecationWarning` below has shipped.
         if frame_source is not None:
@@ -522,17 +586,16 @@ class SceneManager:
                 1 + min(max_x, frame_width - 1) - min_x,
                 1 + min(max_y, frame_height - 1) - min_y,
             )
-        # Calculate downscale factor and log effective resolution.
-        if self.auto_downscale:
-            downscale_factor = compute_downscale_factor(max(effective_frame_size))
-        else:
-            downscale_factor = self.downscale
-        logger.debug(
-            "Processing resolution: %d x %d, downscale: %1.1f",
-            int(effective_frame_size[0] / downscale_factor),
-            int(effective_frame_size[1] / downscale_factor),
-            downscale_factor,
-        )
+        downscale_factors = self._get_downscale_factors(effective_frame_size)
+        # A bounded pass can leave events pending for a subsequent call with a callback.
+        keep_history = callback is not None or duration is not None or end_time is not None
+        self._frame_buffers = {
+            factor: self._frame_buffers.get(factor, deque()) if keep_history else deque()
+            for factor in dict.fromkeys(downscale_factors)
+        }
+        # Keep the decode queue small when all detectors use the same resolution. Otherwise
+        # queue the cropped frame so each scale can be produced directly from the original.
+        decode_factor = downscale_factors[0] if len(self._frame_buffers) == 1 else 1.0
 
         self._base_timecode = video.base_timecode
 
@@ -564,25 +627,46 @@ class SceneManager:
 
         frame_queue = queue.Queue(MAX_FRAME_QUEUE_LENGTH)
         self._stop.clear()
+        decode_skip = 0 if keep_history else frame_skip
         decode_thread = threading.Thread(
             target=SceneManager._decode_thread,
-            args=(self, video, frame_skip, downscale_factor, end_time, frame_queue),
+            args=(self, video, decode_skip, decode_factor, end_time, frame_queue),
             daemon=True,
         )
         decode_thread.start()
-        frame_im = None
+        skip_remaining = 0
+        reached_eof = False
         prev_position = None
 
         logger.info("Detecting scenes...")
         try:
             while not self._stop.is_set():
-                next_frame, position = frame_queue.get()
-                if next_frame is None and position is None:
+                frame_im, position = frame_queue.get()
+                if frame_im is None and position is None:
+                    reached_eof = end_time is None
                     break
-                if next_frame is not None:
-                    frame_im = next_frame
                 assert frame_im is not None
-                new_cuts = self._process_frame(position, frame_im, callback)
+                # Finish every resize from the original crop before any detector or callback runs.
+                frames = {
+                    factor: frame_im
+                    if factor == decode_factor
+                    else self._downscale_frame(frame_im, factor)
+                    for factor in self._frame_buffers
+                }
+                if keep_history:
+                    for factor, frame in frames.items():
+                        history = self._frame_buffers[factor]
+                        if not skip_remaining:
+                            history.append([(position, frame)])
+                        elif history:
+                            history[-1].append((position, frame))
+                    if skip_remaining:
+                        skip_remaining -= 1
+                        continue
+                    skip_remaining = max(0, frame_skip)
+                new_cuts = self._process_frame(
+                    position, frames, downscale_factors, keep_history, callback
+                )
                 if progress_bar is not None:
                     if new_cuts:
                         progress_bar.set_description(
@@ -618,7 +702,10 @@ class SceneManager:
             raise exc.with_traceback(self._exception_info[2])
 
         self._last_pos = video.position
-        self._post_process(video.position)
+        for detector, factor in zip(self._detector_list, downscale_factors, strict=True):
+            self._record_cuts(detector.post_process(video.position), factor, callback)
+        if reached_eof:
+            self._frame_buffers.clear()
 
         return video.frame_number - start_frame_num
 
@@ -667,15 +754,7 @@ class SceneManager:
                     (x0, y0, x1, y1) = self._crop
                     frame_im = frame_im[y0:y1, x0:x1]
 
-                if downscale_factor > 1.0:
-                    frame_im = cv2.resize(
-                        frame_im,
-                        (
-                            max(1, round(frame_im.shape[1] / downscale_factor)),
-                            max(1, round(frame_im.shape[0] / downscale_factor)),
-                        ),
-                        interpolation=self._interpolation.value,
-                    )
+                frame_im = self._downscale_frame(frame_im, downscale_factor)
 
                 # Set the start position now that we decoded at least the first frame.
                 if self._start_pos is None:

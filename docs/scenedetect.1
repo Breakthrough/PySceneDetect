@@ -133,7 +133,7 @@ Crop input video. Specified as two points representing top left and bottom right
 .INDENT 0.0
 .TP
 .B \-d N, \-\-downscale N
-Integer factor to downscale video by before processing. If unset or 0, value is selected based on resolution. Set \-d 1 to disable downscaling.
+Downscale factor for all detectors. Set \-d 1 to disable downscaling. If unset or 0, scale based on resolution except for detect\-hash, which uses the original frame.
 .UNINDENT
 .INDENT 0.0
 .TP

@@ -102,7 +102,7 @@ Options
 
 .. option:: -d N, --downscale N
 
-  Integer factor to downscale video by before processing. If unset or 0, value is selected based on resolution. Set -d 1 to disable downscaling.
+  Downscale factor for all detectors. Set -d 1 to disable downscaling. If unset or 0, scale based on resolution except for detect-hash, which uses the original frame.
 
 .. option:: -fs N, --frame-skip N
 

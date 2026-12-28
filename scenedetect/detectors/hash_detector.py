@@ -44,6 +44,9 @@ class HashDetector(SceneDetector):
                 str (e.g. ``"0.6s"``, ``"00:00:00.600"``).
     """
 
+    # Resize directly from the original frame in hash_frame().
+    downscale: int | None = 1
+
     def __init__(
         self,
         threshold: float = 0.35,
@@ -57,9 +60,8 @@ class HashDetector(SceneDetector):
         self._size = size
         self._size_sq = float(size * size)
         self._factor = lowpass
-        self._last_frame: numpy.ndarray | None = None
         self._last_scene_cut: FrameTimecode | None = None
-        self._last_hash = numpy.array([])
+        self._last_hash: numpy.ndarray | None = None
         self._metric_key = f"hash_dist [size={self._size} lowpass={self._factor}]"
 
     def get_metrics(self):
@@ -78,31 +80,20 @@ class HashDetector(SceneDetector):
         if self._last_scene_cut is None:
             self._last_scene_cut = timecode
 
-        # We can only start detecting once we have a frame to compare with.
-        if self._last_frame is not None:
-            # We obtain the change in hash value between subsequent frames.
-            curr_hash = self.hash_frame(
-                frame_img=frame_img, hash_size=self._size, factor=self._factor
-            )
-
-            last_hash = self._last_hash
-
-            if last_hash.size == 0:
-                # Calculate hash of last frame
-                last_hash = self.hash_frame(
-                    frame_img=self._last_frame, hash_size=self._size, factor=self._factor
-                )
-
+        # Keep only the hash to avoid copying and retaining full-resolution frames.
+        last_hash = self._last_hash
+        self._last_hash = self.hash_frame(
+            frame_img=frame_img, hash_size=self._size, factor=self._factor
+        )
+        if last_hash is not None:
             # Hamming distance is calculated to compare to last frame
-            hash_dist = numpy.count_nonzero(curr_hash.flatten() != last_hash.flatten())
+            hash_dist = numpy.count_nonzero(self._last_hash != last_hash)
 
             # Normalize based on size of the hash
             hash_dist_norm = hash_dist / self._size_sq
 
             if self.stats_manager is not None:
                 self.stats_manager.set_metrics(timecode, {self._metric_key: hash_dist_norm})
-
-            self._last_hash = curr_hash
 
             # We consider any frame over the threshold a new scene, but only if
             # the minimum scene length has been reached (otherwise it is ignored).
@@ -111,8 +102,6 @@ class HashDetector(SceneDetector):
             ):
                 cut_list.append(timecode)
                 self._last_scene_cut = timecode
-
-        self._last_frame = frame_img.copy()
 
         return cut_list
 
