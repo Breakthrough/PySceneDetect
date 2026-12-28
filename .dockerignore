@@ -64,7 +64,9 @@ coverage.xml
 # Project specific exclusions (to keep the image lean)
 test_clips/
 tests/
-docs/
+docs/*
+# The package build installs the man page.
+!docs/scenedetect.1
 website/
 benchmark/
 scenedetect.cfg
