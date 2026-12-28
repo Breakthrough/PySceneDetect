@@ -908,10 +908,15 @@ Both the Windows installer and portable distributions now include signed executa
  - [bugfix] The default `merge` filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly `min-scene-len` later [#645](https://github.com/Breakthrough/PySceneDetect/issues/645)
  - [bugfix] `scenedetect version` no longer fails with an error when `mkvmerge` is on the `PATH` but cannot be run. It is now shown as `Not Installed` [#648](https://github.com/Breakthrough/PySceneDetect/issues/648)
  - [bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut
+ - [bugfix] `save-html` no longer fails with an error when there are no scenes to write [#653](https://github.com/Breakthrough/PySceneDetect/issues/653)
+ - [bugfix] `save-edl` timecodes are no longer one frame early at frame rates with no nominal rate, such as 12.5 fps or the average rate of a VFR video [#647](https://github.com/Breakthrough/PySceneDetect/issues/647)
+ - [bugfix] `save-fcp --format fcpx` now writes the full duration of the source video for the asset, and the first clip now starts at 0 on the timeline. Previously, both were wrong when only part of a video was processed [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
 
 #### API Changes
 
  - [bugfix] `TransnetV2Detector` no longer drops the first cut of a video, or the last cut of a merged group at the end of a video, when `min_scene_len` is more than 0. A cut exactly `min_scene_len` after the last one is also kept when the length is given in seconds [#652](https://github.com/Breakthrough/PySceneDetect/issues/652)
+ - [feature] Add `source_duration` argument to `write_scene_list_fcpx()` [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
+ - [bugfix] `FrameTimecode.seconds` now returns a `float` for timecode strings with whole seconds, such as `"00:00:10"`. Previously, it returned an `int` [#660](https://github.com/Breakthrough/PySceneDetect/pull/660)
 
 ### PySceneDetect 0.8 (TBD)
 
