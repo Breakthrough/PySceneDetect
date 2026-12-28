@@ -1131,6 +1131,7 @@
 <li>[bugfix] <code>save-fcp --format fcpx</code> now writes the full duration of the source video for the asset, and the first clip now starts at 0 on the timeline. Previously, both were wrong when only part of a video was processed <a href="https://github.com/Breakthrough/PySceneDetect/issues/658">#658</a></li>
 <li>[bugfix] <code>save-fcp --format fcp7</code> now writes the project structure that Premiere Pro requires. The first clip now starts at 0 on the timeline when only part of a video is processed, and cuts no longer drift at non-standard frame rates <a href="https://github.com/Breakthrough/PySceneDetect/issues/656">#656</a></li>
 <li>[bugfix] An unknown value for a config file option with a fixed set of choices, such as <code>downscale-method</code> or <code>filter-mode</code>, is now reported as a config error. Previously, <code>scenedetect</code> crashed <a href="https://github.com/Breakthrough/PySceneDetect/issues/664">#664</a></li>
+<li>[bugfix] The CLI no longer sometimes fails with an error on Windows after it processes a very short video</li>
 </ul>
 <h4 id="api-changes_5">API Changes</h4>
 <ul>
