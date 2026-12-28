@@ -920,6 +920,7 @@ Both the Windows installer and portable distributions now include signed executa
  - [bugfix] `TransnetV2Detector` no longer drops the first cut of a video, or the last cut of a merged group at the end of a video, when `min_scene_len` is more than 0. A cut exactly `min_scene_len` after the last one is also kept when the length is given in seconds [#652](https://github.com/Breakthrough/PySceneDetect/issues/652)
  - [feature] Add `source_duration` argument to `write_scene_list_fcpx()` [#658](https://github.com/Breakthrough/PySceneDetect/issues/658)
  - [bugfix] `FrameTimecode.seconds` now returns a `float` for timecode strings with whole seconds, such as `"00:00:10"`. Previously, it returned an `int` [#660](https://github.com/Breakthrough/PySceneDetect/pull/660)
+ - [bugfix] `SceneManager.detect_scenes()` no longer raises the error of an earlier failed call again when the same `SceneManager` is used for another video [#665](https://github.com/Breakthrough/PySceneDetect/pull/665)
 
 #### Packaging
 
