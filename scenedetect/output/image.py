@@ -54,7 +54,9 @@ def _get_num_images(
     if interval is None:
         assert num_images is not None
         return [num_images] * len(scene_list)
-    parsed_interval = parse_frame_or_time(interval)
+    # TODO(v0.9): Remove this with the shim. A `FrameTimecode` input has a tolerance for seeks. It
+    # must not change the number of images.
+    parsed_interval = parse_frame_or_time(getattr(interval, "timecode", interval))
     result = []
     for start, end in scene_list:
         duration = end - start
@@ -555,7 +557,7 @@ def save_images(
     if interval is not None:
         if num_images is not None:
             raise ValueError("num_images and interval cannot both be set")
-        if parse_frame_or_time(interval) <= 0:
+        if parse_frame_or_time(getattr(interval, "timecode", interval)) <= 0:
             raise ValueError("interval must be greater than 0")
         if min_images <= 0:
             raise ValueError("min_images must be greater than 0")

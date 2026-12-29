@@ -225,7 +225,7 @@ def parse_frame_or_time(value: TimecodeLike) -> int | Fraction:
         # Frame numbers depend on where the stream started, but timestamps do not.
         return max(Fraction(0), value.timecode.seconds)
     elif isinstance(value, FrameDuration):
-        return Fraction(value.elapsed)
+        result = Fraction(value.elapsed)
     else:
         # TODO(v0.9): Remove with the `FrameTimecode` shim.
         from scenedetect._frame_timecode import FrameTimecode
@@ -362,13 +362,15 @@ class FramePosition:
         _warn_deprecated("FramePosition.get_framerate()", "frame_rate")
         return None if self.frame_rate is None else float(self.frame_rate)
 
-    def equal_frame_rate(self, other: "float | Fraction | FramePosition | FrameTimecode") -> bool:
+    def equal_frame_rate(self, other: ty.Any) -> bool:
         """[DEPRECATED] Compare `frame_rate` instead."""
         _warn_deprecated("FramePosition.equal_frame_rate()", "frame_rate")
-        rate = getattr(other, "frame_rate", other)
-        if self.frame_rate is None or rate is None:
-            return False
-        return math.fabs(float(self.frame_rate) - float(rate)) < MAX_FPS_DELTA
+        return _equal_frame_rate(self.frame_rate, other)
+
+    def equal_framerate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FramePosition.equal_framerate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
 
     # A comparison with a number or a string is deprecated. As in v0.7, an `int` is a frame number
     # in the source, and any other value is a time.
@@ -379,7 +381,12 @@ class FramePosition:
             return (self.timecode, self.frame_number) == (other.timecode, other.frame_number)
         if self.frame_rate is None or not _is_legacy_operand(other):
             return NotImplemented
-        return self._to_frame_timecode(_COMPARE_POSITION) == other
+        try:
+            if isinstance(other, str):
+                parse_frame_or_time(other)  # Do not warn if `other` is not a time.
+            return self._to_frame_timecode(_COMPARE_POSITION) == other
+        except ValueError:
+            return False  # `other` is a string that is not a time.
 
     def __lt__(self, other: "FramePosition | int | float | str | Timecode") -> bool:
         if isinstance(other, FramePosition):
@@ -425,6 +432,8 @@ class FrameDuration:
     def _operands(self, other: ty.Any) -> tuple[ty.Any, ty.Any] | None:
         if isinstance(other, FrameDuration):
             return self.elapsed, other.elapsed
+        if isinstance(other, Fraction):
+            return self.elapsed, other
         if isinstance(other, bool) or not isinstance(other, (int, float, str, Timecode)):
             return None
         if isinstance(other, (int, float)):
@@ -435,29 +444,32 @@ class FrameDuration:
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FrameDuration):
             return (self.frames, self.elapsed) == (other.frames, other.elapsed)
-        operands = self._operands(other)
+        try:
+            operands = self._operands(other)
+        except ValueError:
+            return False  # `other` is a string that is not a time.
         return NotImplemented if operands is None else operands[0] == operands[1]
 
-    def __lt__(self, other: "FrameDuration | int | float | str | Timecode") -> bool:
+    def __lt__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
         operands = self._operands(other)
         return NotImplemented if operands is None else operands[0] < operands[1]
 
-    def __le__(self, other: "FrameDuration | int | float | str | Timecode") -> bool:
+    def __le__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
         operands = self._operands(other)
         return NotImplemented if operands is None else operands[0] <= operands[1]
 
-    def __gt__(self, other: "FrameDuration | int | float | str | Timecode") -> bool:
+    def __gt__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
         operands = self._operands(other)
         return NotImplemented if operands is None else operands[0] > operands[1]
 
-    def __ge__(self, other: "FrameDuration | int | float | str | Timecode") -> bool:
+    def __ge__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
         operands = self._operands(other)
         return NotImplemented if operands is None else operands[0] >= operands[1]
 
     @ty.overload
     def __add__(self, other: "FrameDuration") -> "FrameDuration": ...
     @ty.overload
-    def __add__(self, other: "int | float | str | Timecode") -> "FrameTimecode": ...
+    def __add__(self, other: "FramePosition | int | float | str | Timecode") -> "FrameTimecode": ...
     def __add__(self, other: ty.Any) -> "FrameDuration | FrameTimecode":
         if isinstance(other, FrameDuration):
             return FrameDuration(
@@ -465,14 +477,15 @@ class FrameDuration:
                 self.elapsed + other.elapsed,
                 frame_rate=self.frame_rate or other.frame_rate,
             )
-        if self.frame_rate is None or not _is_legacy_operand(other):
+        legacy = isinstance(other, FramePosition) or _is_legacy_operand(other)
+        if self.frame_rate is None or not legacy:
             return NotImplemented
         return self._to_frame_timecode("Adding a value to a FrameDuration") + other
 
     @ty.overload
     def __sub__(self, other: "FrameDuration") -> "FrameDuration": ...
     @ty.overload
-    def __sub__(self, other: "int | float | str | Timecode") -> "FrameTimecode": ...
+    def __sub__(self, other: "FramePosition | int | float | str | Timecode") -> "FrameTimecode": ...
     def __sub__(self, other: ty.Any) -> "FrameDuration | FrameTimecode":
         if isinstance(other, FrameDuration):
             return FrameDuration(
@@ -480,7 +493,8 @@ class FrameDuration:
                 max(Fraction(0), self.elapsed - other.elapsed),
                 frame_rate=self.frame_rate or other.frame_rate,
             )
-        if self.frame_rate is None or not _is_legacy_operand(other):
+        legacy = isinstance(other, FramePosition) or _is_legacy_operand(other)
+        if self.frame_rate is None or not legacy:
             return NotImplemented
         return self._to_frame_timecode("Subtracting a value from a FrameDuration") - other
 
@@ -518,6 +532,22 @@ class FrameDuration:
         _warn_deprecated("float(FrameDuration)", "elapsed")
         return float(self.elapsed)
 
+    @property
+    def framerate(self) -> float | None:
+        """[DEPRECATED] Use `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.framerate", "frame_rate")
+        return None if self.frame_rate is None else float(self.frame_rate)
+
+    def equal_frame_rate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.equal_frame_rate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
+    def equal_framerate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.equal_framerate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
     def get_framerate(self) -> float | None:
         """[DEPRECATED] Use `frame_rate` instead."""
         _warn_deprecated("FrameDuration.get_framerate()", "frame_rate")
@@ -544,6 +574,13 @@ class FrameDuration:
         """[DEPRECATED] Use `frames` instead."""
         _warn_deprecated("FrameDuration.get_frames()", "frames")
         return self.frames
+
+
+def _equal_frame_rate(frame_rate: Fraction | None, other: ty.Any) -> bool:
+    other = getattr(other, "frame_rate", other)
+    if frame_rate is None or other is None:
+        return False
+    return math.fabs(float(frame_rate) - float(other)) < MAX_FPS_DELTA
 
 
 def _is_legacy_operand(value: ty.Any) -> bool:

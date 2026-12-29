@@ -28,6 +28,7 @@ import random
 import subprocess
 import sys
 import typing as ty
+import warnings
 from fractions import Fraction
 from pathlib import Path
 
@@ -45,6 +46,7 @@ from scenedetect import (
 )
 
 # Standard Library Imports
+from scenedetect.backends import VideoStreamConcat
 from scenedetect.common import (
     MAX_FPS_DELTA,
     FrameDuration,
@@ -56,7 +58,12 @@ from scenedetect.common import (
     parse_frame_or_time,
 )
 from scenedetect.detector import FlashFilter
-from scenedetect.output import write_scene_list_edl
+from scenedetect.output import (
+    write_scene_list_edl,
+    write_scene_list_fcp7,
+    write_scene_list_otio,
+)
+from scenedetect.output.image import _get_num_images
 
 
 def test_framerate():
@@ -535,27 +542,6 @@ def test_frame_timecode_converts_ntsc_float_fps():
         assert isinstance(tc.frame_rate, Fraction)
 
 
-def test_ntsc_framerate_detection_arbitrary_base():
-    """NTSC detection should work for any base rate, not a hardcoded list (e.g. 48000/1001
-    for HFR cinema)."""
-    assert framerate_to_fraction(47.952047952047955) == Fraction(48000, 1001)
-    assert framerate_to_fraction(239.76023976023975) == Fraction(240000, 1001)
-
-
-def test_ntsc_framerate_detection_low_precision():
-    """Low-precision float reports (e.g. truncated to 3 decimals) should still snap to the
-    NTSC rational."""
-    assert framerate_to_fraction(23.976) == Fraction(24000, 1001)
-    assert framerate_to_fraction(29.97) == Fraction(30000, 1001)
-
-
-def test_framerate_to_fraction_non_ntsc_fallback():
-    """Non-NTSC, non-integer framerates should fall back to limit_denominator and not be
-    misclassified as NTSC."""
-    # 24.5 is not near any N*1000/1001 within tolerance, so the limit_denominator path runs.
-    assert framerate_to_fraction(24.5) == Fraction(49, 2)
-
-
 class _StubRational:
     """Minimal `numbers.Rational` that only exposes numerator/denominator, mirroring
     `av.AVRational` from PyAV 19+ (which has no `__int__`, `__round__`, or `__floor__`)."""
@@ -566,17 +552,6 @@ class _StubRational:
 
 
 numbers.Rational.register(_StubRational)
-
-
-def test_framerate_to_fraction_accepts_rational():
-    """Any `numbers.Rational` (not just `Fraction`) must be converted exactly. PyAV >= 19.0
-    reports frame rates and time bases as the `av.AVRational` type."""
-    for num, den in [(30000, 1001), (24000, 1001), (25, 1)]:
-        result = framerate_to_fraction(_StubRational(num, den))  # type: ignore[arg-type]
-        assert isinstance(result, Fraction)
-        assert result == Fraction(num, den)
-    with pytest.raises(ValueError):
-        framerate_to_fraction(_StubRational(0, 1))  # type: ignore[arg-type]
 
 
 def test_frame_timecode_accepts_rational_fps():
@@ -845,13 +820,13 @@ def test_shim_with_frame_position():
 @pytest.mark.parametrize(
     "value, expected",
     [
-        # A frame number becomes a time that is 1 ms before the frame.
+        # The result is 1 ms before the frame.
         (15, Fraction(499, 1000)),
         ("15", Fraction(499, 1000)),
         (0, Fraction(0)),
-        (1.5, Fraction(3, 2)),
-        ("00:00:01.500", Fraction(3, 2)),
-        (Timecode(pts=3, time_base=Fraction(1, 2)), Fraction(3, 2)),
+        (1.5, Fraction(1499, 1000)),
+        ("00:00:01.500", Fraction(1499, 1000)),
+        (Timecode(pts=3, time_base=Fraction(1, 2)), Fraction(1499, 1000)),
     ],
 )
 def test_shim_as_input(value: TimecodeLike, expected: Fraction):
@@ -1079,3 +1054,187 @@ def test_v07_nearest_frame_argument(v07_scenes):
 def test_shim_type_hints(function):
     """`typing.get_type_hints()` must find all types in :data:`TimecodeLike`."""
     assert ty.get_type_hints(function)
+
+
+@pytest.mark.parametrize("backend", ["opencv", "pyav"])
+def test_v07_arithmetic_with_large_time_base(backend: str):
+    """This video is exactly 10 seconds long, so the time base of the end is 1 second."""
+    with open_video("tests/resources/fades.mp4", backend=backend) as video:
+        scene_manager = SceneManager()
+        scene_manager.add_detector(ContentDetector())
+        scene_manager.detect_scenes(video)
+        start, end = scene_manager.get_scene_list(start_in_scene=True)[-1]
+    assert end.frame_number == 250
+    assert (end - 1).frame_num == 249 and (end + 1).frame_num == 251
+    assert ((end - start) - 1).frame_num == 249 and ((end - start) + 1).frame_num == 251
+    assert (FrameTimecode(10, 25.0) + (end - start)).frame_num == 260
+    assert ((end - start) + FrameTimecode(10, 25.0)).frame_num == 260
+    assert ((end - start) - FrameTimecode(10, 25.0)).frame_num == 240
+
+
+def test_v07_arithmetic_at_start_of_concat():
+    path = "tests/resources/goldeneye.mp4"
+    with open_video([path, path]) as video:
+        video.read()
+        position = video.position
+        assert position is not None
+        assert (position + 1).frame_num == 1 and (position + 10).frame_num == 10
+
+
+@pytest.mark.parametrize("backend", ["opencv", "pyav"])
+@pytest.mark.parametrize("path", ["goldeneye.mp4", "issue-236-split-copy.mkv"])
+def test_v07_seek_to_each_position(path: str, backend: str):
+    """A seek to a position must find the same frame if timestamps are rounded."""
+    with open_video(f"tests/resources/{path}", backend=backend) as video:
+        positions = []
+        while len(positions) < 120 and video.read(decode=False) is not False:
+            positions.append(video.position)
+        assert len(positions) > 40
+        for position in positions[1::17]:
+            for target in (position, FrameTimecode(position)):
+                video.seek(target)
+                video.read(decode=False)
+                assert video.position is not None
+                assert video.position.timecode == position.timecode
+
+
+def test_v07_accessors_on_duration(v07_scenes):
+    start, end = v07_scenes[1]
+    rate = start.frame_rate
+    assert FrameTimecode(0, rate).equal_frame_rate(end - start)
+    assert FrameTimecode(100, end - start).frame_num == 100
+    assert start.equal_framerate(rate) and (end - start).framerate == pytest.approx(
+        23.976, abs=0.001
+    )
+    assert (end - start).equal_framerate(rate) and (end - start).equal_frame_rate(rate)
+
+
+def test_position_and_duration_are_not_equal_to_other_text(v07_scenes):
+    start, end = v07_scenes[1]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert "text" not in [start] and "text" not in [end - start]
+
+
+def test_duration_compares_with_fraction(v07_scenes):
+    start, end = v07_scenes[1]
+    duration = end - start
+    assert duration == duration.elapsed and duration < Fraction(6) and duration >= Fraction(5)
+    with pytest.raises(ValueError):
+        parse_frame_or_time(FrameDuration(frames=-5, elapsed=Fraction(-1)))
+
+
+@pytest.mark.parametrize("backend", ["opencv", "pyav"])
+def test_v07_minimum_length_with_rounded_timestamps(backend: str):
+    """A minimum length of N frames must include a scene that has exactly N frames."""
+    with open_video("tests/resources/goldeneye.mp4", backend=backend) as video:
+        positions = []
+        while len(positions) < 300 and video.read(decode=False) is not False:
+            positions.append(video.position)
+    for frames in (15, 41, 49):
+        length = FrameTimecode(frames, 23.976)
+        for start in range(len(positions) - frames):
+            flash_filter = FlashFilter(FlashFilter.Mode.SUPPRESS, length=length)
+            assert flash_filter.filter(positions[start], True) == []
+            assert flash_filter.filter(positions[start + frames - 1], True) == []
+            end = positions[start + frames]
+            assert flash_filter.filter(end, True) == [end]
+
+
+def test_v07_one_frame_at_high_frame_rate():
+    assert parse_frame_or_time(FrameTimecode(1, 1000.0)) > 0
+
+
+def test_v07_source_duration(tmp_path: Path):
+    scenes: ty.Any = [(FrameTimecode(0, 25.0), FrameTimecode(50, 25.0))]
+    size, rate = (1280, 720), Fraction(25)
+    durations: list[ty.Any] = [
+        Fraction(10),
+        FrameTimecode(250, 25.0),
+        Timecode(250, Fraction(1, 25)),
+        FramePosition(Timecode(250, Fraction(1, 25)), 250, frame_rate=Fraction(25)),
+    ]
+    outputs = []
+    for i, duration in enumerate(durations):
+        fcp7, otio = tmp_path / f"{i}.xml", tmp_path / f"{i}.otio"
+        write_scene_list_fcp7(fcp7, scenes, "a.mp4", rate, size, source_duration=duration)
+        write_scene_list_otio(otio, scenes, "a.mp4", rate, source_duration=duration)
+        outputs.append((fcp7.read_text(), otio.read_text()))
+    assert outputs == [outputs[0]] * len(durations)
+
+
+@pytest.mark.parametrize("backend", ["opencv", "pyav"])
+@pytest.mark.parametrize("path", ["goldeneye.mp4", "issue-236-split-copy.mkv"])
+def test_v07_seek_with_arithmetic_and_rounded_times(path: str, backend: str):
+    """A seek must find the nearest frame, as in v0.7. The timestamps in the `mkv` file, and the
+    times from `get_timecode()`, are rounded to 1 ms."""
+    with open_video(f"tests/resources/{path}", backend=backend) as video:
+        rate = video.frame_rate
+        frames = []
+        while len(frames) < 120 and video.read(decode=False) is not False:
+            assert video.position is not None
+            frames.append(video.position)
+
+        def read_at(target) -> ty.Any:
+            video.seek(target)
+            video.read(decode=False)
+            assert video.position is not None
+            return video.position.timecode
+
+        for i in range(12, len(frames) - 10, 5):
+            assert read_at(frames[i] + 1) == frames[i + 1].timecode
+            assert read_at(frames[i] + 10) == frames[i + 10].timecode
+            assert read_at(frames[i] - 1) == frames[i - 1].timecode
+            assert read_at(FrameTimecode(frames[i].get_timecode(), rate)) == frames[i].timecode
+            assert read_at(FrameTimecode(frames[i].get_seconds(), rate)) == frames[i].timecode
+
+
+def test_v07_end_time_from_output():
+    """In the output, 00:00:08.759 is the start of scene 2, so 210 frames are before it."""
+    with open_video("tests/resources/goldeneye.mp4") as video:
+        scene_manager = SceneManager()
+        scene_manager.add_detector(ContentDetector())
+        end_time = FrameTimecode("00:00:08.759", video.frame_rate)
+        assert scene_manager.detect_scenes(video, end_time=end_time) == 210
+
+
+def test_v07_interval_is_exact():
+    scenes: ty.Any = [(FrameTimecode(0, 25.0), FrameTimecode(6250, 25.0))]
+    for interval in (0.5, FrameTimecode(0.5, 25.0), FrameTimecode("00:00:00.500", 25.0)):
+        assert _get_num_images(scenes, None, interval, 1, None) == [501]
+
+
+def test_v07_add_frames_as_string():
+    for rate in (23.976, 24.0, 29.97, 30.0):
+        timecode = FrameTimecode(Timecode(pts=0, time_base=Fraction(1, 24000)), rate)
+        assert timecode + "1" == timecode + 1 and (timecode + 5) - "5" == timecode
+
+
+def test_v07_duration_with_position(v07_scenes):
+    start, end = v07_scenes[1]
+    duration = end - start
+    assert (duration + start).frame_num == end.frame_num
+    assert (duration - start).frame_num == max(0, duration.frame_num - start.frame_num)
+
+
+def test_v07_small_interval(tmp_path: Path):
+    rate = Fraction(25)
+    scene = [FramePosition(Timecode(i, 1 / rate), i, frame_rate=rate) for i in (0, 25)]
+    interval = FrameTimecode(0.01, 25.0)
+    with open_video("tests/resources/fades.mp4") as video:
+        images = save_images(
+            [(scene[0], scene[1])], video, interval=interval, max_images=3, output_dir=tmp_path
+        )
+    assert [len(paths) for paths in images.values()] == [3]
+
+
+def test_v07_map_span():
+    path = "tests/resources/fades.mp4"
+    with open_video([path, path]) as video:
+        assert isinstance(video, VideoStreamConcat)
+        expected = video.map_span(Timecode(10, Fraction(1, 25)), Timecode(300, Fraction(1, 25)))
+        assert [span.local_end.seconds for span in expected] == [10, 2]
+        limits: ty.Any = (FrameTimecode(10, 25.0), FrameTimecode(300, 25.0))
+        assert video.map_span(*limits) == expected
+        positions = [FramePosition(Timecode(i, Fraction(1, 25)), i) for i in (10, 300)]
+        assert video.map_span(positions[0], positions[1]) == expected

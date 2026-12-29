@@ -663,6 +663,13 @@ def write_scene_list_fcpx(
     output_file.write(pretty_xml)
 
 
+# TODO(v0.9): Remove this with the shim. In v0.7, `source_duration` was a `FrameTimecode`, for
+# example the end of the last scene.
+def _to_source_duration(value: ty.Any) -> Fraction | None:
+    value = getattr(value, "timecode", value)
+    return value.seconds if isinstance(value, Timecode) else getattr(value, "elapsed", value)
+
+
 @_open_output_file("FCP")
 def write_scene_list_fcp7(
     output_path: StrPath | BytePath | ty.TextIO,
@@ -732,6 +739,7 @@ def write_scene_list_fcp7(
     track = ElementTree.SubElement(video, "track")
 
     path_uri = video_path.absolute().as_uri()
+    source_duration = _to_source_duration(source_duration)
     source_duration_frames = str(
         round(
             (source_duration if source_duration is not None else scene_list[-1][1].timecode.seconds)
@@ -823,6 +831,7 @@ def write_scene_list_otio(
     video_abs_path = str(video_path.absolute())
     fps = float(frame_rate)
     available_range = None
+    source_duration = _to_source_duration(source_duration)
     if source_duration is not None:
         available_range = {
             "OTIO_SCHEMA": "TimeRange.1",

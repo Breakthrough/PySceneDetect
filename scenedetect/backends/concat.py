@@ -503,15 +503,18 @@ class VideoStreamConcat(VideoStream):
         """Name of the backend used to decode each input video."""
         return self._cap.BACKEND_NAME
 
-    def map_span(self, start: Timecode, end: Timecode) -> list[SourceSpan]:
+    def map_span(
+        self, start: Timecode | FramePosition, end: Timecode | FramePosition
+    ) -> list[SourceSpan]:
         """Map a time span on the global timeline to the input video(s) covering it.
         A span which straddles one or more file boundaries yields multiple entries.
 
         Treat [start, end) as a half-open interval and clip it to the currently known source
         boundaries. Empty intervals return no spans. Raises ValueError if end precedes start.
         """
-        start_seconds = start.seconds
-        end_seconds = end.seconds
+        # `seconds` of a position is a `float`, so use its `timecode` for an exact value.
+        start_seconds = (start if isinstance(start, Timecode) else start.timecode).seconds
+        end_seconds = (end if isinstance(end, Timecode) else end.timecode).seconds
         if end_seconds < start_seconds:
             raise ValueError("Span end must not precede its start.")
         if end_seconds == start_seconds:

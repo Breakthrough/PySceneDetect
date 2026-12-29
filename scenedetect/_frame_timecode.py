@@ -19,6 +19,7 @@ this module.
 
 import math
 import numbers
+import operator
 import typing as ty
 import warnings
 from dataclasses import dataclass
@@ -250,7 +251,7 @@ class FrameTimecode:
         """
         if self.frame_rate is None:
             return False
-        if isinstance(other, (FrameTimecode, FramePosition)):
+        if isinstance(other, (FrameTimecode, FramePosition, FrameDuration)):
             if other.frame_rate is None:
                 return False
             other = other.frame_rate
@@ -373,9 +374,9 @@ class FrameTimecode:
             if fps._rate is None:
                 raise TypeError("FrameTimecode passed as fps must have a known rate.")
             return fps._rate
-        if isinstance(fps, FramePosition):
+        if isinstance(fps, (FramePosition, FrameDuration)):
             if fps.frame_rate is None:
-                raise TypeError("FramePosition passed as fps must have a known rate.")
+                raise TypeError(f"{type(fps).__name__} passed as fps must have a known rate.")
             return fps.frame_rate
         # Accept floats and non-integral rationals (`Fraction`, PyAV 19's `av.AVRational`), but
         # keep rejecting `int`/`bool` so an accidental frame count is not treated as a frame rate.
@@ -441,6 +442,20 @@ class FrameTimecode:
             raise ValueError("Timecode seconds value must be positive.")
         return as_float
 
+    def _get_other_as_exact_seconds(self, other: "TimecodeLike") -> Fraction:
+        """Get the time in seconds from `other` for arithmetic operations, without rounding."""
+        if isinstance(other, FrameTimecode):
+            return other.timecode.seconds
+        if isinstance(other, Timecode):
+            return other.seconds
+        if isinstance(other, int):
+            assert self._rate is not None
+            return other / self._rate
+        if isinstance(other, str) and other.strip().isdigit():
+            assert self._rate is not None
+            return int(other) / self._rate
+        return Fraction(str(self._get_other_as_seconds(other)))
+
     def _get_other_as_frames(self, other: "TimecodeLike") -> int:
         """Get the frame number from `other` for arithmetic operations."""
         if isinstance(other, int):
@@ -464,227 +479,74 @@ class FrameTimecode:
             return self._seconds_to_frames(other.seconds)
         raise TypeError("Cannot obtain frame number for this timecode.")
 
-    def __eq__(self, other: "TimecodeLike | FrameDuration") -> bool:
+    def _compare(self, other: ty.Any, compare: ty.Callable[[ty.Any, ty.Any], bool]) -> bool:
         other = self._from_position(other)
-        if other is None:
-            return False
         exact = _compare_as_exact(other, self)
         if exact is not None:
-            return exact[0] == exact[1]
+            return compare(*exact)
         if _compare_as_fixed(other, self):
-            return self.frame_num == other.frame_num
+            return compare(self.frame_num, other.frame_num)
         # For integer comparison, use frame numbers to avoid floating point precision issues.
         if isinstance(other, int):
-            return self.frame_num == other
+            return compare(self.frame_num, other)
         if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds == self._get_other_as_seconds(other)
-        return self.frame_num == self._get_other_as_frames(other)
+            return compare(self.seconds, self._get_other_as_seconds(other))
+        return compare(self.frame_num, self._get_other_as_frames(other))
 
-    def __ne__(self, other: "TimecodeLike | FrameDuration") -> bool:
-        other = self._from_position(other)
-        if other is None:
-            return True
-        exact = _compare_as_exact(other, self)
-        if exact is not None:
-            return exact[0] != exact[1]
-        if _compare_as_fixed(other, self):
-            return self.frame_num != other.frame_num
-        # For integer comparison, use frame numbers to avoid floating point precision issues.
-        if isinstance(other, int):
-            return self.frame_num != other
-        if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds != self._get_other_as_seconds(other)
-        return self.frame_num != self._get_other_as_frames(other)
+    def __eq__(self, other: ty.Any) -> bool:
+        return other is not None and self._compare(other, operator.eq)
 
     def __lt__(self, other: "TimecodeLike | FrameDuration") -> bool:
-        other = self._from_position(other)
-        exact = _compare_as_exact(other, self)
-        if exact is not None:
-            return exact[0] < exact[1]
-        if _compare_as_fixed(other, self):
-            return self.frame_num < other.frame_num
-        # For integer comparison, use frame numbers to avoid floating point precision issues.
-        if isinstance(other, int):
-            return self.frame_num < other
-        if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds < self._get_other_as_seconds(other)
-        return self.frame_num < self._get_other_as_frames(other)
+        return self._compare(other, operator.lt)
 
     def __le__(self, other: "TimecodeLike | FrameDuration") -> bool:
-        other = self._from_position(other)
-        exact = _compare_as_exact(other, self)
-        if exact is not None:
-            return exact[0] <= exact[1]
-        if _compare_as_fixed(other, self):
-            return self.frame_num <= other.frame_num
-        # For integer comparison, use frame numbers to avoid floating point precision issues.
-        if isinstance(other, int):
-            return self.frame_num <= other
-        if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds <= self._get_other_as_seconds(other)
-        return self.frame_num <= self._get_other_as_frames(other)
+        return self._compare(other, operator.le)
 
     def __gt__(self, other: "TimecodeLike | FrameDuration") -> bool:
-        other = self._from_position(other)
-        exact = _compare_as_exact(other, self)
-        if exact is not None:
-            return exact[0] > exact[1]
-        if _compare_as_fixed(other, self):
-            return self.frame_num > other.frame_num
-        # For integer comparison, use frame numbers to avoid floating point precision issues.
-        if isinstance(other, int):
-            return self.frame_num > other
-        if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds > self._get_other_as_seconds(other)
-        return self.frame_num > self._get_other_as_frames(other)
+        return self._compare(other, operator.gt)
 
     def __ge__(self, other: "TimecodeLike | FrameDuration") -> bool:
+        return self._compare(other, operator.ge)
+
+    def _add(self, other: "TimecodeLike | FrameDuration", sign: int) -> "FrameTimecode":
+        """Add `other` to this object, or subtract it if `sign` is -1. The minimum result is 0."""
         other = self._from_position(other)
-        exact = _compare_as_exact(other, self)
-        if exact is not None:
-            return exact[0] >= exact[1]
-        if _compare_as_fixed(other, self):
-            return self.frame_num >= other.frame_num
-        # For integer comparison, use frame numbers to avoid floating point precision issues.
-        if isinstance(other, int):
-            return self.frame_num >= other
-        if isinstance(self._time, (Timecode, _Seconds)):
-            return self.seconds >= self._get_other_as_seconds(other)
-        return self.frame_num >= self._get_other_as_frames(other)
+        inner = other._time if isinstance(other, FrameTimecode) else other
+        if isinstance(self._time, Timecode) or isinstance(inner, Timecode):
+            # Calculate with exact values. The time base of a position can be too large to represent
+            # one frame, e.g. 1 second for the end of a video that has a duration of 10 seconds.
+            seconds = self.timecode.seconds + sign * self._get_other_as_exact_seconds(other)
+            self._time = _exact_timecode(max(Fraction(0), seconds))
+        elif isinstance(self._time, _Seconds):
+            seconds = self._time.value + sign * self._get_other_as_seconds(other)
+            self._time = _Seconds(max(0.0, seconds))
+        else:
+            frames = self._time.value + sign * self._get_other_as_frames(other)
+            self._time = _FrameNumber(max(0, frames))
+        return self
 
     def __iadd__(self, other: "TimecodeLike | FrameDuration") -> "FrameTimecode":
-        other = self._from_position(other)
-        # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
-        # A bare `Timecode` is treated as its own internal time.
-        if isinstance(other, FrameTimecode):
-            other_inner = other._time
-        elif isinstance(other, Timecode):
-            other_inner = other
-        else:
-            other_inner = None
-
-        if isinstance(self._time, Timecode) and isinstance(other_inner, Timecode):
-            if self._time.time_base == other_inner.time_base:
-                self._time = Timecode(
-                    pts=max(0, self._time.pts + other_inner.pts),
-                    time_base=self._time.time_base,
-                )
-                return self
-            # Different time bases: use the finer (smaller) one for better precision.
-            time_base = min(self._time.time_base, other_inner.time_base)
-            self_pts = round(Fraction(self._time.pts) * self._time.time_base / time_base)
-            other_pts = round(Fraction(other_inner.pts) * other_inner.time_base / time_base)
-            self._time = Timecode(pts=max(0, self_pts + other_pts), time_base=time_base)
-            return self
-
-        # If either input is a timecode, the output shall also be one. The input which isn't a
-        # timecode is converted into seconds, after which the equivalent timecode is computed.
-        if isinstance(self._time, Timecode):
-            seconds = self._get_other_as_seconds(other)
-            self._time = Timecode(
-                pts=max(0, self._time.pts + round(seconds / self._time.time_base)),
-                time_base=self._time.time_base,
-            )
-            if self._rate is None and isinstance(other, FrameTimecode):
-                self._rate = other._rate
-            return self
-        if isinstance(other_inner, Timecode):
-            self._time = Timecode(
-                pts=max(0, other_inner.pts + round(self.seconds / other_inner.time_base)),
-                time_base=other_inner.time_base,
-            )
-            if self._rate is None and isinstance(other, FrameTimecode):
-                self._rate = other._rate
-            return self
-
-        if isinstance(self._time, _Seconds) and isinstance(other_inner, _Seconds):
-            self._time = _Seconds(max(0.0, self._time.value + other_inner.value))
-            return self
-
-        if isinstance(self._time, _Seconds):
-            self._time = _Seconds(max(0.0, self._time.value + self._get_other_as_seconds(other)))
-            return self
-
-        self._time = _FrameNumber(max(0, self._time.value + self._get_other_as_frames(other)))
-        return self
+        return self._add(other, 1)
 
     def __add__(self, other: "TimecodeLike | FrameDuration") -> "FrameTimecode":
-        to_return = FrameTimecode(timecode=self)
-        to_return += other
-        return to_return
+        return FrameTimecode(timecode=self)._add(other, 1)
 
     def __isub__(self, other: "TimecodeLike | FrameDuration") -> "FrameTimecode":
-        other = self._from_position(other)
-        # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
-        # A bare `Timecode` is treated as its own internal time.
-        if isinstance(other, FrameTimecode):
-            other_inner = other._time
-        elif isinstance(other, Timecode):
-            other_inner = other
-        else:
-            other_inner = None
-
-        if isinstance(self._time, Timecode) and isinstance(other_inner, Timecode):
-            if self._time.time_base == other_inner.time_base:
-                self._time = Timecode(
-                    pts=max(0, self._time.pts - other_inner.pts),
-                    time_base=self._time.time_base,
-                )
-                return self
-            # Different time bases: use the finer (smaller) one for better precision.
-            time_base = min(self._time.time_base, other_inner.time_base)
-            self_pts = round(Fraction(self._time.pts) * self._time.time_base / time_base)
-            other_pts = round(Fraction(other_inner.pts) * other_inner.time_base / time_base)
-            self._time = Timecode(pts=max(0, self_pts - other_pts), time_base=time_base)
-            return self
-
-        # If either input is a timecode, the output shall also be one. The input which isn't a
-        # timecode is converted into seconds, after which the equivalent timecode is computed.
-        if isinstance(self._time, Timecode):
-            seconds = self._get_other_as_seconds(other)
-            self._time = Timecode(
-                pts=max(0, self._time.pts - round(seconds / self._time.time_base)),
-                time_base=self._time.time_base,
-            )
-            if self._rate is None and isinstance(other, FrameTimecode):
-                self._rate = other._rate
-            return self
-        if isinstance(other_inner, Timecode):
-            # Compute `self - other` in `other`'s time base.
-            self_pts_in_other_base = round(self.seconds / other_inner.time_base)
-            self._time = Timecode(
-                pts=max(0, self_pts_in_other_base - other_inner.pts),
-                time_base=other_inner.time_base,
-            )
-            if self._rate is None and isinstance(other, FrameTimecode):
-                self._rate = other._rate
-            return self
-
-        if isinstance(self._time, _Seconds) and isinstance(other_inner, _Seconds):
-            self._time = _Seconds(max(0.0, self._time.value - other_inner.value))
-            return self
-
-        if isinstance(self._time, _Seconds):
-            self._time = _Seconds(max(0.0, self._time.value - self._get_other_as_seconds(other)))
-            return self
-
-        self._time = _FrameNumber(max(0, self._time.value - self._get_other_as_frames(other)))
-        return self
+        return self._add(other, -1)
 
     def __sub__(self, other: "TimecodeLike | FrameDuration") -> "FrameTimecode":
-        to_return = FrameTimecode(timecode=self)
-        to_return -= other
-        return to_return
+        return FrameTimecode(timecode=self)._add(other, -1)
 
-    # If the `FramePosition` has no frame rate, mixed arithmetic uses the rate of this object.
+    # If a `FramePosition` or a `FrameDuration` has no frame rate, mixed arithmetic uses the rate of
+    # this object.
 
-    def __radd__(self, other: FramePosition) -> "FrameTimecode":
-        if not isinstance(other, FramePosition):
+    def __radd__(self, other: FramePosition | FrameDuration) -> "FrameTimecode":
+        if not isinstance(other, (FramePosition, FrameDuration)):
             return NotImplemented
         return FrameTimecode(other, other.frame_rate or self._rate) + self
 
-    def __rsub__(self, other: FramePosition) -> "FrameTimecode":
-        if not isinstance(other, FramePosition):
+    def __rsub__(self, other: FramePosition | FrameDuration) -> "FrameTimecode":
+        if not isinstance(other, (FramePosition, FrameDuration)):
             return NotImplemented
         return FrameTimecode(other, other.frame_rate or self._rate) - self
 
@@ -696,12 +558,16 @@ class FrameTimecode:
 
     def _to_input_seconds(self) -> Fraction:
         """Get the value for :func:`scenedetect.common.parse_frame_or_time`. As in v0.7, a frame
-        number is a position in the source, so it becomes a time."""
+        number or a time in seconds becomes the time of the nearest frame."""
+        assert self._rate is not None
         seconds = self.timecode.seconds
-        if isinstance(self._time, _FrameNumber):
-            # Some files round timestamps down to 1 ms, so the frame can start before this time.
-            seconds -= Fraction(1, 1000)
-        return max(Fraction(0), seconds)
+        if isinstance(self._time, _Seconds):
+            # If the nearest frame is after this time, a seek finds it without a change.
+            seconds = min(seconds, self.frame_num / self._rate)
+        # Timestamps can be rounded to 1 ms in files and in the output, and to 1 us in OpenCV.
+        # Without a tolerance, a seek can miss the frame, and a scene with the minimum length can
+        # be too short.
+        return max(Fraction(0), seconds - min(Fraction(1, 1000), 1 / (4 * self._rate)))
 
     # Attributes of `FramePosition` and `FrameDuration`. These allow scene lists that contain
     # `FrameTimecode` objects as inputs, for example `[(start, end - 1) for start, end in scenes]`.

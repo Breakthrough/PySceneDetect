@@ -62,31 +62,46 @@ Update accesses as follows:
 
 Existing code can still create a ``FrameTimecode(value, fps)`` and use it as an input, for example
 as ``start_time``, ``end_time`` or ``min_scene_len``. As in v0.7, it is always a time in the source,
-also if it was created from a frame number. It can also be compared with a ``FramePosition``, and
+also if it was created from a frame number, and it selects the nearest frame. It can also be compared with a ``FramePosition``, and
 added to or subtracted from one. The result is a ``FrameTimecode``. The names
 ``FrameTimecode`` and ``TimecodePair``, and the property ``VideoStream.base_timecode``, emit
 ``DeprecationWarning`` and will be removed in v0.9.
 
 Arithmetic such as ``position + 10`` or ``duration - 1.5``, and comparisons such as
-``position < 100`` or ``position > 1.5``, also continue to work, but they are deprecated. They use
-the nominal frame rate, so the result is an estimate on VFR video. To replace them, use
-``position.timecode.seconds`` or ``position.frame_number``.
+``position < 100`` or ``position > 1.5``, also continue to work, but they are deprecated. Operations
+with frame numbers use the nominal frame rate, so the result is an estimate on VFR video. To replace
+them, use ``position.timecode.seconds`` or ``position.frame_number``.
 
-A ``FrameDuration`` can be compared with another duration, a number of frames (``int``), or a time in
-seconds (``float`` or ``str``), for example ``(end - start) > 1.5``.
+A ``FrameDuration`` can be compared with another duration, a number of frames (``int`` or a string of
+digits), or a time (``float``, ``Fraction``, ``Timecode`` or any other time string), for example
+``(end - start) > 1.5``. To add durations with ``sum()``, set the start value, for example
+``sum(durations, FrameDuration(0, Fraction(0)))``.
 
 Some v0.7 code must change, because these values have a different type now:
 
 - ``VideoStream.duration`` is a ``Fraction`` or ``None``, so ``video.duration.get_timecode()`` fails.
   A comparison such as ``video.duration > 100`` now uses seconds, not frames.
-- ``VideoStream.position`` is ``None`` before the first frame is read.
+- ``VideoStream.position`` is ``None`` before the first frame is read, and after a seek with
+  ``FrameNumbering.RELATIVE`` until the next frame is read. ``VideoStream.frame_number`` is then -1.
+- A seek to a time after the end of the video raises ``SeekError``. This includes ``detect()`` with
+  such a ``start_time``. In v0.7, ``detect()`` returned an empty list.
 - ``VideoStream.frame_number`` is the number of the last frame, which starts at 0. In v0.7, it was the
   quantity of frames read.
-- ``from scenedetect import *`` does not include ``FrameTimecode``. Import it by name.
-- Custom ``VideoStream`` classes must implement ``frame_count`` and ``peek_timecode()``.
+- ``from scenedetect import *`` and ``from scenedetect.common import *`` do not include
+  ``FrameTimecode`` or ``TimecodePair``. Import them by name.
+- In ``StatsManager.get_metrics()``, ``set_metrics()`` and ``metrics_exist()``, the parameter
+  ``timecode`` is now ``frame``. ``StatsManager.to_dict()`` uses ``int`` keys.
+- In the detectors and in ``FlashFilter.filter()``, the parameter ``timecode`` is now ``position``. In
+  ``ThresholdDetector.process_frame()``, it is ``frame``.
+- ``SourceSpan.local_start`` and ``local_end``, from ``VideoStreamConcat.map_span()``, are now
+  ``Timecode`` objects. Use their ``seconds`` for arithmetic.
+- Custom ``VideoStream`` classes must implement ``frame_count`` and ``peek_timecode()``, and
+  ``duration`` must return a ``Fraction`` or ``None``. The base class now supplies ``position`` and
+  ``frame_number``, so do not override them. Call ``super().__init__()``, and call
+  ``self._record_frame(timecode)`` for each frame that ``read()`` returns.
 - After a seek, ``position.frame_number`` starts at 0 with ``FrameNumbering.RELATIVE``.
-- A ``FramePosition`` and an equal ``FrameTimecode`` have different hashes, so do not use both types
-  as keys of the same ``dict`` or ``set``.
+- A ``FramePosition`` or a ``FrameDuration`` does not have the same hash as an equal
+  ``FrameTimecode`` or number, so do not mix these types as keys of the same ``dict`` or ``set``.
 
 Frame numbering and seeks
 -------------------------
@@ -117,8 +132,8 @@ The CLI exposes the numbering choice as ``--frame-numbering relative`` or
 Frame-or-time inputs
 --------------------
 
-``TimecodeLike`` now accepts ``int``, ``float``, ``str``, ``Timecode``, or ``FramePosition``. The
-deprecated ``FrameTimecode`` is also accepted.
+``TimecodeLike`` now accepts ``int``, ``float``, ``str``, ``Timecode``, ``FramePosition``, or
+``FrameDuration``. The deprecated ``FrameTimecode`` is also accepted.
 :func:`~scenedetect.common.parse_frame_or_time` preserves the input unit instead of converting
 through a frame rate:
 
@@ -126,6 +141,7 @@ through a frame rate:
 - Floats, decimal strings, strings ending in ``s``, and clock strings denote seconds.
 - ``Timecode`` inputs use their exact ``pts * time_base`` value.
 - ``FramePosition`` inputs use their timestamp, because frame numbers can restart after a seek.
+- ``FrameDuration`` inputs use their elapsed time.
 
 The parser returns ``int`` for frames or ``Fraction`` for seconds. A bare ``Fraction`` is not a
 ``TimecodeLike`` input; wrap exact seconds in ``Timecode`` when passing them to these APIs.
@@ -144,6 +160,9 @@ end position of the range read, including skipped frames. Do not add another fra
 calculating final durations from this endpoint. Update callback annotations and any code that
 constructs cuts to use positions with both an ordinal and timestamp. ``TimecodePair`` has been
 replaced by ``PositionPair``.
+
+Pass ``frame_rate`` to ``write_scene_list_edl()``. Without it, the function uses the frame rate of
+the first scene, and emits ``DeprecationWarning``.
 
 Construct ``StatsManager()`` without a base timecode. ``get_metrics()``, ``set_metrics()``, and
 ``metrics_exist()`` accept an integer frame number or ``FramePosition``. Use a position with
