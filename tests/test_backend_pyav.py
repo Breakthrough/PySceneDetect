@@ -23,6 +23,7 @@ from fractions import Fraction
 from types import SimpleNamespace
 
 import av
+import numpy as np
 import pytest
 
 from scenedetect import SceneManager
@@ -496,6 +497,30 @@ def test_missing_pts_ts_follows_timestamps(
         else:
             assert float(actual[i] - actual[i - 1]) == pytest.approx(frame_period, abs=1e-3), i
     assert not [record for record in caplog.records if "backwards" in record.message]
+
+
+@pytest.mark.parametrize("frame_rate", [Fraction(30), Fraction(30000, 1001)])
+def test_seek_with_rounded_timestamps(tmp_path, frame_rate: Fraction, auto_close):
+    """Matroska rounds timestamps to milliseconds, so at 30 fps frames are 33 or 34 ms apart.
+    Seeking to the position of a frame must still make the next `read()` return that frame."""
+    path = str(tmp_path / "video.mkv")
+    with av.open(path, "w") as output:
+        stream = output.add_stream("mpeg4", rate=frame_rate)
+        stream.width, stream.height = 64, 48
+        for _ in range(30):
+            frame = av.VideoFrame.from_ndarray(np.zeros((48, 64, 3), np.uint8), format="bgr24")
+            output.mux(stream.encode(frame))
+        output.mux(stream.encode())
+
+    video = auto_close(VideoStreamAv(path))
+    positions = []
+    while video.read(decode=False) is not False:
+        positions.append(video.position)
+    assert len(positions) == 30
+    for position in positions:
+        video.seek(position)
+        assert video.read(decode=False) is not False
+        assert video.position == position
 
 
 def test_seek_probe_without_timestamps(test_raw_h264: str, auto_close):

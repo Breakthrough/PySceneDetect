@@ -454,7 +454,14 @@ class VideoStreamAv(VideoStream):
         # before any frame is read and on the first frame, so after re-opening the stream a frame
         # must be read before it can be compared, otherwise `seek(1)` would leave the next `read()`
         # on the first frame.
-        while self._timecode is None or self.position < target:
+        #
+        # Timestamps can be rounded to the stream time base (e.g. milliseconds in Matroska), so the
+        # frame before the target can be one tick earlier than `target`. Allow for this unless a
+        # tick is too close to the length of a frame.
+        rounding = Timecode(
+            pts=int(self._frame_period(stream_time_base) > 2), time_base=stream_time_base
+        )
+        while self._timecode is None or self.position + rounding < target:
             if self.read(decode=False) is False:
                 break
         self._frames_decoded = self.frame_number
