@@ -127,6 +127,28 @@ def test_cli_crop():
     assert invoke_scenedetect("-i {VIDEO} --crop 0 0 256 256 time {TIME}", config_file=None) == 0
 
 
+def test_cli_crop_from_config(tmp_path: Path):
+    """Use the configured crop when --crop is omitted."""
+    from click.testing import CliRunner
+
+    from scenedetect._cli import scenedetect as scenedetect_cli
+    from tests.helpers import close_video_stream
+
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text("[global]\ncrop = 0 0 159 179\n")
+    context = CliContext()
+    try:
+        result = CliRunner().invoke(
+            scenedetect_cli, ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH], obj=context
+        )
+        assert result.exit_code == 0, result.output
+        assert context.scene_manager is not None
+        assert context.scene_manager.crop == (0, 0, 159, 179)
+    finally:
+        if context.video_stream is not None:
+            close_video_stream(context.video_stream)
+
+
 def test_cli_crop_rejects_invalid():
     """Test --crop rejects invalid options."""
     # Outside of video bounds
