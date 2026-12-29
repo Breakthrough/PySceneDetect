@@ -665,6 +665,7 @@ class SceneManager:
                 end_pos = FramePosition(
                     timecode=last_pos.timecode,
                     frame_number=last_pos.frame_number + 1,
+                    frame_rate=last_pos.frame_rate,
                 )
             self._end_pos = end_pos
             self._post_process(end_pos)
@@ -759,6 +760,7 @@ class SceneManager:
                         end_pos = FramePosition(
                             timecode=next_timecode,
                             frame_number=last_pos.frame_number + 1,
+                            frame_rate=last_pos.frame_rate,
                         )
 
         # If *any* exceptions occur, we re-raise them in the main thread so that the caller of

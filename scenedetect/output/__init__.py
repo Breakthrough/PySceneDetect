@@ -24,6 +24,7 @@ import logging
 import math
 import os
 import typing as ty
+import warnings
 from fractions import Fraction
 from pathlib import Path
 from string import Template
@@ -436,7 +437,7 @@ def write_scene_list_edl(
     reel: str = "AX",
     start_timecode: str | None = None,
     *,
-    frame_rate: FrameRate,
+    frame_rate: FrameRate | None = None,
 ):
     """Writes the given list of scenes to `output_path` in CMX 3600 EDL format.
 
@@ -450,7 +451,8 @@ def write_scene_list_edl(
             every event so the EDL aligns with the source media's on-screen timecode. Applied to
             both source and record columns.
         frame_rate: Rate used to interpret/export EDL timecodes. Must match the editor's
-            EDL import rate. VFR boundaries may be rounded to this rate's frame grid.
+            EDL import rate. VFR boundaries may be rounded to this rate's frame grid. If omitted,
+            the rate of the first scene is used. This is deprecated.
 
     Timecodes are written as non-drop-frame (``FCM: NON-DROP FRAME``), counting frames at the
     nominal rate: 24 per timecode second at 23.976 fps, 30 at 29.97 fps, and so on. Rates with no
@@ -458,6 +460,16 @@ def write_scene_list_edl(
     """
     # `_open_output_file` replaces filesystem paths with writable text streams.
     assert isinstance(output_path, _SupportsWrite)
+    if frame_rate is None:
+        # TODO(v0.9): Make `frame_rate` a required argument again.
+        frame_rate = scene_list[0][0].frame_rate if scene_list else Fraction(25)
+        if frame_rate is None:
+            raise TypeError("frame_rate is required, because the scenes do not have a frame rate.")
+        warnings.warn(
+            "write_scene_list_edl() without `frame_rate` is deprecated.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
     frame_rate = framerate_to_fraction(frame_rate)
     output_file = output_path
     offset_frames = 0
@@ -651,6 +663,13 @@ def write_scene_list_fcpx(
     output_file.write(pretty_xml)
 
 
+# TODO(v0.9): Remove this with the shim. In v0.7, `source_duration` was a `FrameTimecode`, for
+# example the end of the last scene.
+def _to_source_duration(value: ty.Any) -> Fraction | None:
+    value = getattr(value, "timecode", value)
+    return value.seconds if isinstance(value, Timecode) else getattr(value, "elapsed", value)
+
+
 @_open_output_file("FCP")
 def write_scene_list_fcp7(
     output_path: StrPath | BytePath | ty.TextIO,
@@ -720,6 +739,7 @@ def write_scene_list_fcp7(
     track = ElementTree.SubElement(video, "track")
 
     path_uri = video_path.absolute().as_uri()
+    source_duration = _to_source_duration(source_duration)
     source_duration_frames = str(
         round(
             (source_duration if source_duration is not None else scene_list[-1][1].timecode.seconds)
@@ -811,6 +831,7 @@ def write_scene_list_otio(
     video_abs_path = str(video_path.absolute())
     fps = float(frame_rate)
     available_range = None
+    source_duration = _to_source_duration(source_duration)
     if source_duration is not None:
         available_range = {
             "OTIO_SCHEMA": "TimeRange.1",

@@ -35,6 +35,7 @@ tested by adding it to the test suite in `tests/test_video_stream.py`.
 """
 
 import typing as ty
+import warnings
 from abc import ABC, abstractmethod
 from enum import Enum
 from fractions import Fraction
@@ -42,6 +43,7 @@ from types import TracebackType
 
 import numpy as np
 
+from scenedetect._frame_timecode import FrameTimecode
 from scenedetect.common import FramePosition, Timecode, TimecodeLike
 
 
@@ -168,6 +170,7 @@ class VideoStream(ABC):
                 time_base=Fraction(1, end_seconds.denominator),
             ),
             frame_number=position.frame_number + 1,
+            frame_rate=self.frame_rate,
         )
 
     _decode_failures: int = 0
@@ -177,6 +180,17 @@ class VideoStream(ABC):
     _closed: bool = False
     """True once the stream has been closed. Backends which implement `close()` set this as an
     instance attribute, and call `_check_open()` from methods which require an open stream."""
+
+    @property
+    def base_timecode(self) -> "FrameTimecode":
+        """[DEPRECATED] Use a :data:`~scenedetect.common.TimecodeLike` value as an input instead."""
+        # TODO(v0.9): Remove with the `FrameTimecode` shim.
+        warnings.warn(
+            "`base_timecode` is deprecated. Use a frame number, seconds, or a timecode string.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return FrameTimecode(timecode=0, fps=self.frame_rate)
 
     @property
     def decode_failures(self) -> int:
@@ -222,7 +236,11 @@ class VideoStream(ABC):
             raise ValueError("I/O operation on closed video stream.")
 
     def _record_frame(self, timecode: Timecode) -> FramePosition:
-        self._position = FramePosition(timecode=timecode, frame_number=self.frame_number + 1)
+        self._position = FramePosition(
+            timecode=timecode,
+            frame_number=self.frame_number + 1,
+            frame_rate=self.frame_rate,
+        )
         return self._position
 
     #

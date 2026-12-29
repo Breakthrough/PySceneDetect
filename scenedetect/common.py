@@ -19,7 +19,7 @@ import numbers
 import re
 import typing as ty
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from fractions import Fraction
 
@@ -48,9 +48,25 @@ SceneList = list[tuple["FramePosition", "FramePosition"]]
 # `Timecode` is defined later in this module; using `typing.Union` with
 # string forward refs is the only form that both works at the top of the file (the PEP 604 `|`
 # syntax can't accept string forward refs) and supports `TimecodeLike | None` at use sites.
-TimecodeLike: ty.TypeAlias = ty.Union[int, float, str, "Timecode"]
+if ty.TYPE_CHECKING:
+    TimecodeLike: ty.TypeAlias = (
+        int | float | str | "Timecode" | "FramePosition" | "FrameDuration" | "FrameTimecode"
+    )
+else:
+    # With `module`, `typing.get_type_hints()` can find the types from any module.
+    TimecodeLike = ty.Union[  # noqa: UP007
+        int,
+        float,
+        str,
+        ty.ForwardRef("Timecode", module=__name__),
+        ty.ForwardRef("FramePosition", module=__name__),
+        ty.ForwardRef("FrameDuration", module=__name__),
+        ty.ForwardRef("FrameTimecode", module="scenedetect._frame_timecode"),
+    ]
 """Frame-or-time input accepted by :func:`parse_frame_or_time`: a frame number (`int`),
-seconds (`float`), a frame/seconds/clock string (`str`), or a :class:`Timecode`."""
+seconds (`float`), a frame/seconds/clock string (`str`), a :class:`Timecode`, a
+:class:`FramePosition` (uses its timestamp), or a :class:`FrameDuration` (uses its elapsed time).
+The deprecated `FrameTimecode` is also accepted."""
 
 PositionPair = tuple["FramePosition", "FramePosition"]
 """Type hint for position pairs, typically representing the start/end of a scene."""
@@ -205,11 +221,24 @@ def parse_frame_or_time(value: TimecodeLike) -> int | Fraction:
         if len(parts) > 1 and (minutes >= 60 or seconds >= 60):
             raise ValueError("Timecode minutes and seconds must be less than 60.")
         result = hours * 3600 + minutes * 60 + seconds
+    elif isinstance(value, FramePosition):
+        # Frame numbers depend on where the stream started, but timestamps do not.
+        return max(Fraction(0), value.timecode.seconds)
+    elif isinstance(value, FrameDuration):
+        result = Fraction(value.elapsed)
     else:
+        # TODO(v0.9): Remove with the `FrameTimecode` shim.
+        from scenedetect._frame_timecode import FrameTimecode
+
+        if isinstance(value, FrameTimecode):
+            return value._to_input_seconds()
         raise TypeError(f"Unsupported frame-or-time input: {type(value)}")
     if result < 0:
         raise ValueError("Frame-or-time input must be non-negative.")
     return result
+
+
+_COMPARE_POSITION = "Comparing a FramePosition with a number or a string"
 
 
 @dataclass(frozen=True)
@@ -222,8 +251,17 @@ class FramePosition:
 
     timecode: Timecode
     frame_number: int
+    frame_rate: Fraction | None = field(default=None, compare=False, repr=False, kw_only=True)
+    """Nominal frame rate of the stream, if known. For VFR video this is an average. It is not part
+    of the identity of the position."""
 
-    def __sub__(self, other: "FramePosition") -> "FrameDuration":
+    @ty.overload
+    def __sub__(self, other: "FramePosition") -> "FrameDuration": ...
+    @ty.overload
+    def __sub__(self, other: "int | float | str | Timecode | FrameDuration") -> "FrameTimecode": ...
+    def __sub__(self, other: ty.Any) -> "FrameDuration | FrameTimecode":
+        if self.frame_rate is not None and _is_legacy_operand(other):
+            return self._to_frame_timecode("Subtracting a value from a FramePosition") - other
         if not isinstance(other, FramePosition):
             return NotImplemented
 
@@ -233,10 +271,17 @@ class FramePosition:
         if frames < 0 or elapsed < 0:
             raise ArithmeticError("Cannot subtract FramePosition objects with negative result")
 
-        return FrameDuration(frames=frames, elapsed=elapsed)
+        return FrameDuration(
+            frames=frames, elapsed=elapsed, frame_rate=self.frame_rate or other.frame_rate
+        )
 
-    def get_timecode(self, precision: int = 3, use_rounding: bool = True) -> str:
-        """Return the timecode as a string in HH:MM:SS[.nnn] format."""
+    def get_timecode(
+        self, precision: int = 3, use_rounding: bool = True, nearest_frame: bool | None = None
+    ) -> str:
+        """Return the timecode as a string in HH:MM:SS[.nnn] format. `nearest_frame` is deprecated
+        and has no effect, because a position always has the exact time of its frame."""
+        if nearest_frame is not None:
+            _warn_unused("nearest_frame")
         return self.timecode.get_timecode(precision=precision, use_rounding=use_rounding)
 
     @property
@@ -280,15 +325,96 @@ class FramePosition:
         `timecode.seconds` for the underlying Fraction value."""
         return float(self.timecode.seconds)
 
-    def __lt__(self, other: "FramePosition") -> bool:
-        if not isinstance(other, FramePosition):
-            return NotImplemented
-        return self.frame_number < other.frame_number
+    # TODO(v0.9): Remove the methods below with the `FrameTimecode` shim. In v0.7, positions were
+    # `FrameTimecode` objects.
 
-    def __gt__(self, other: "FramePosition") -> bool:
-        if not isinstance(other, FramePosition):
+    def _to_frame_timecode(self, action: str) -> "FrameTimecode":
+        from scenedetect._frame_timecode import FrameTimecode
+
+        warnings.warn(
+            f"{action} is deprecated; use `timecode.seconds` or `frame_number` instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return FrameTimecode(self, self.frame_rate)
+
+    def __add__(self, other: "int | float | str | Timecode | FrameDuration") -> "FrameTimecode":
+        if self.frame_rate is None or not _is_legacy_operand(other):
             return NotImplemented
-        return self.frame_number > other.frame_number
+        return self._to_frame_timecode("Adding a value to a FramePosition") + other
+
+    def __int__(self) -> int:
+        _warn_deprecated("int(FramePosition)", "frame_number")
+        return self.frame_number
+
+    def __float__(self) -> float:
+        _warn_deprecated("float(FramePosition)", "seconds")
+        return self.seconds
+
+    @property
+    def framerate(self) -> float | None:
+        """[DEPRECATED] Use `frame_rate` instead."""
+        _warn_deprecated("FramePosition.framerate", "frame_rate")
+        return None if self.frame_rate is None else float(self.frame_rate)
+
+    def get_framerate(self) -> float | None:
+        """[DEPRECATED] Use `frame_rate` instead."""
+        _warn_deprecated("FramePosition.get_framerate()", "frame_rate")
+        return None if self.frame_rate is None else float(self.frame_rate)
+
+    def equal_frame_rate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FramePosition.equal_frame_rate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
+    def equal_framerate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FramePosition.equal_framerate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
+    # A comparison with a number or a string is deprecated. As in v0.7, an `int` is a frame number
+    # in the source, and any other value is a time.
+
+    def __eq__(self, other: object) -> bool:
+        if other.__class__ is self.__class__:
+            assert isinstance(other, FramePosition)
+            return (self.timecode, self.frame_number) == (other.timecode, other.frame_number)
+        if self.frame_rate is None or not _is_legacy_operand(other):
+            return NotImplemented
+        try:
+            if isinstance(other, str):
+                parse_frame_or_time(other)  # Do not warn if `other` is not a time.
+            return self._to_frame_timecode(_COMPARE_POSITION) == other
+        except ValueError:
+            return False  # `other` is a string that is not a time.
+
+    def __lt__(self, other: "FramePosition | int | float | str | Timecode") -> bool:
+        if isinstance(other, FramePosition):
+            return self.frame_number < other.frame_number
+        if self.frame_rate is None or not _is_legacy_operand(other):
+            return NotImplemented
+        return self._to_frame_timecode(_COMPARE_POSITION) < other
+
+    def __le__(self, other: "FramePosition | int | float | str | Timecode") -> bool:
+        if isinstance(other, FramePosition):
+            return self.frame_number <= other.frame_number
+        if self.frame_rate is None or not _is_legacy_operand(other):
+            return NotImplemented
+        return self._to_frame_timecode(_COMPARE_POSITION) <= other
+
+    def __gt__(self, other: "FramePosition | int | float | str | Timecode") -> bool:
+        if isinstance(other, FramePosition):
+            return self.frame_number > other.frame_number
+        if self.frame_rate is None or not _is_legacy_operand(other):
+            return NotImplemented
+        return self._to_frame_timecode(_COMPARE_POSITION) > other
+
+    def __ge__(self, other: "FramePosition | int | float | str | Timecode") -> bool:
+        if isinstance(other, FramePosition):
+            return self.frame_number >= other.frame_number
+        if self.frame_rate is None or not _is_legacy_operand(other):
+            return NotImplemented
+        return self._to_frame_timecode(_COMPARE_POSITION) >= other
 
 
 @dataclass(frozen=True)
@@ -297,3 +423,200 @@ class FrameDuration:
 
     frames: int
     elapsed: Fraction
+    frame_rate: Fraction | None = field(default=None, compare=False, repr=False, kw_only=True)
+    """Nominal frame rate of the stream, if known. It does not affect comparisons."""
+
+    # Ordering uses the time, which is exact on VFR video. An `int` is a number of frames. Any other
+    # value is a time in seconds, as for :data:`TimecodeLike` inputs.
+
+    def _operands(self, other: ty.Any) -> tuple[ty.Any, ty.Any] | None:
+        if isinstance(other, FrameDuration):
+            return self.elapsed, other.elapsed
+        if isinstance(other, Fraction):
+            return self.elapsed, other
+        if isinstance(other, bool) or not isinstance(other, (int, float, str, Timecode)):
+            return None
+        if isinstance(other, (int, float)):
+            return (self.frames if isinstance(other, int) else float(self.elapsed)), other
+        value = parse_frame_or_time(other)
+        return (self.frames if isinstance(value, int) else self.elapsed), value
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FrameDuration):
+            return (self.frames, self.elapsed) == (other.frames, other.elapsed)
+        try:
+            operands = self._operands(other)
+        except ValueError:
+            return False  # `other` is a string that is not a time.
+        return NotImplemented if operands is None else operands[0] == operands[1]
+
+    def __lt__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
+        operands = self._operands(other)
+        return NotImplemented if operands is None else operands[0] < operands[1]
+
+    def __le__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
+        operands = self._operands(other)
+        return NotImplemented if operands is None else operands[0] <= operands[1]
+
+    def __gt__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
+        operands = self._operands(other)
+        return NotImplemented if operands is None else operands[0] > operands[1]
+
+    def __ge__(self, other: "FrameDuration | Fraction | int | float | str | Timecode") -> bool:
+        operands = self._operands(other)
+        return NotImplemented if operands is None else operands[0] >= operands[1]
+
+    @ty.overload
+    def __add__(self, other: "FrameDuration") -> "FrameDuration": ...
+    @ty.overload
+    def __add__(self, other: "FramePosition | int | float | str | Timecode") -> "FrameTimecode": ...
+    def __add__(self, other: ty.Any) -> "FrameDuration | FrameTimecode":
+        if isinstance(other, FrameDuration):
+            return FrameDuration(
+                self.frames + other.frames,
+                self.elapsed + other.elapsed,
+                frame_rate=self.frame_rate or other.frame_rate,
+            )
+        legacy = isinstance(other, FramePosition) or _is_legacy_operand(other)
+        if self.frame_rate is None or not legacy:
+            return NotImplemented
+        return self._to_frame_timecode("Adding a value to a FrameDuration") + other
+
+    @ty.overload
+    def __sub__(self, other: "FrameDuration") -> "FrameDuration": ...
+    @ty.overload
+    def __sub__(self, other: "FramePosition | int | float | str | Timecode") -> "FrameTimecode": ...
+    def __sub__(self, other: ty.Any) -> "FrameDuration | FrameTimecode":
+        if isinstance(other, FrameDuration):
+            return FrameDuration(
+                max(0, self.frames - other.frames),
+                max(Fraction(0), self.elapsed - other.elapsed),
+                frame_rate=self.frame_rate or other.frame_rate,
+            )
+        legacy = isinstance(other, FramePosition) or _is_legacy_operand(other)
+        if self.frame_rate is None or not legacy:
+            return NotImplemented
+        return self._to_frame_timecode("Subtracting a value from a FrameDuration") - other
+
+    def get_timecode(
+        self, precision: int = 3, use_rounding: bool = True, nearest_frame: bool | None = None
+    ) -> str:
+        """Format `elapsed` as HH:MM:SS[.nnn]. `nearest_frame` is deprecated and has no effect."""
+        if nearest_frame is not None:
+            _warn_unused("nearest_frame")
+        elapsed = Fraction(self.elapsed)
+        timecode = Timecode(pts=elapsed.numerator, time_base=Fraction(1, elapsed.denominator))
+        return timecode.get_timecode(precision=precision, use_rounding=use_rounding)
+
+    def __str__(self) -> str:
+        return self.get_timecode()
+
+    # TODO(v0.9): Remove the methods below with the `FrameTimecode` shim. In v0.7, the difference
+    # between two positions was a `FrameTimecode`.
+
+    def _to_frame_timecode(self, action: str) -> "FrameTimecode":
+        from scenedetect._frame_timecode import FrameTimecode
+
+        warnings.warn(
+            f"{action} is deprecated; use `elapsed` or `frames` instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        return FrameTimecode(self, self.frame_rate)
+
+    def __int__(self) -> int:
+        _warn_deprecated("int(FrameDuration)", "frames")
+        return self.frames
+
+    def __float__(self) -> float:
+        _warn_deprecated("float(FrameDuration)", "elapsed")
+        return float(self.elapsed)
+
+    @property
+    def framerate(self) -> float | None:
+        """[DEPRECATED] Use `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.framerate", "frame_rate")
+        return None if self.frame_rate is None else float(self.frame_rate)
+
+    def equal_frame_rate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.equal_frame_rate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
+    def equal_framerate(self, other: ty.Any) -> bool:
+        """[DEPRECATED] Compare `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.equal_framerate()", "frame_rate")
+        return _equal_frame_rate(self.frame_rate, other)
+
+    def get_framerate(self) -> float | None:
+        """[DEPRECATED] Use `frame_rate` instead."""
+        _warn_deprecated("FrameDuration.get_framerate()", "frame_rate")
+        return None if self.frame_rate is None else float(self.frame_rate)
+
+    @property
+    def seconds(self) -> float:
+        """[DEPRECATED] Use `elapsed` instead."""
+        _warn_deprecated("FrameDuration.seconds", "elapsed")
+        return float(self.elapsed)
+
+    @property
+    def frame_num(self) -> int:
+        """[DEPRECATED] Use `frames` instead."""
+        _warn_deprecated("FrameDuration.frame_num", "frames")
+        return self.frames
+
+    def get_seconds(self) -> float:
+        """[DEPRECATED] Use `elapsed` instead."""
+        _warn_deprecated("FrameDuration.get_seconds()", "elapsed")
+        return float(self.elapsed)
+
+    def get_frames(self) -> int:
+        """[DEPRECATED] Use `frames` instead."""
+        _warn_deprecated("FrameDuration.get_frames()", "frames")
+        return self.frames
+
+
+def _equal_frame_rate(frame_rate: Fraction | None, other: ty.Any) -> bool:
+    other = getattr(other, "frame_rate", other)
+    if frame_rate is None or other is None:
+        return False
+    return math.fabs(float(frame_rate) - float(other)) < MAX_FPS_DELTA
+
+
+def _is_legacy_operand(value: ty.Any) -> bool:
+    """True for values that v0.7 could add to a position, or subtract from one."""
+    types = (int, float, str, Timecode, FrameDuration)
+    return isinstance(value, types) and not isinstance(value, bool)
+
+
+def _warn_unused(argument: str):
+    warnings.warn(f"`{argument}` has no effect.", DeprecationWarning, stacklevel=3)
+
+
+def _warn_deprecated_name(name: str):
+    if name == "FrameTimecode":
+        new = "`FramePosition` for positions, and a frame number, seconds or a string for inputs"
+    else:
+        new = "`PositionPair`"
+    warnings.warn(f"`{name}` is deprecated; use {new}.", DeprecationWarning, stacklevel=3)
+
+
+def _warn_deprecated(old: str, new: str):
+    warnings.warn(f"`{old}` is deprecated; use `{new}` instead.", DeprecationWarning, stacklevel=3)
+
+
+if ty.TYPE_CHECKING:
+    from scenedetect._frame_timecode import FrameTimecode as FrameTimecode
+
+    TimecodePair = tuple[FrameTimecode, FrameTimecode]
+else:
+
+    def __getattr__(name: str) -> ty.Any:
+        # TODO(v0.9): Remove with the `FrameTimecode` shim. Type checkers must not see this
+        # function, because it hides incorrect names.
+        if name not in ("FrameTimecode", "TimecodePair"):
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        from scenedetect._frame_timecode import FrameTimecode
+
+        _warn_deprecated_name(name)
+        return FrameTimecode if name == "FrameTimecode" else tuple[FrameTimecode, FrameTimecode]
