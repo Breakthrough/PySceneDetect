@@ -383,6 +383,13 @@ def scenedetect(
     )
 
 
+@scenedetect.result_callback()
+@click.pass_obj
+def commands_completed(context: CliContext, results, **kwargs):
+    """Click skips this callback when help or an info command exits early."""
+    context.commands_completed = True
+
+
 def check_not_stdin(ctx: CliContext, command: str) -> None:
     """Rejects `command` if the input is read from stdin, which cannot seek and has no path."""
     if ctx.use_stdin:
@@ -407,7 +414,6 @@ def add_hidden_alias(command: click.Command, alias: str):
 @click.pass_context
 def help_command(ctx: click.Context, command_name: str):
     """Print full help reference."""
-    # TODO: Other commands still seem to run if this is specified.
     assert ctx.parent is not None
     assert isinstance(ctx.parent.command, click.Group)
     parent_command = ctx.parent.command

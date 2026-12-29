@@ -45,7 +45,7 @@ def invoke_cli(args: list[str], catch_exceptions: bool = False) -> tuple[int, st
         result = runner.invoke(
             _scenedetect_cli, args, obj=context, catch_exceptions=catch_exceptions
         )
-        if result.exit_code == 0:
+        if result.exit_code == 0 and context.commands_completed:
             run_scenedetect(context)
         return result.exit_code, result.output
     finally:
