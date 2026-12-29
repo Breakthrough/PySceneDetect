@@ -11,6 +11,7 @@
 #
 """Logic for the PySceneDetect command."""
 
+import codecs
 import csv
 import logging
 import time
@@ -206,7 +207,10 @@ def _read_scene_starts(context: CliContext) -> list[FrameTimecode]:
     column = context.load_scenes_column_name
     frame_rate = context.video_stream.frame_rate
     scene_starts = []
-    with open(context.load_scenes_input) as input_file:
+    with open(context.load_scenes_input, "rb") as input_file:
+        has_bom = input_file.read(len(codecs.BOM_UTF8)) == codecs.BOM_UTF8
+    # Spreadsheet programs can add a byte order mark, which must not become part of a column name.
+    with open(context.load_scenes_input, encoding="utf-8-sig" if has_bom else None) as input_file:
         reader = csv.reader(input_file)
         # Ignore blank rows. These are common in files that were edited by hand.
         rows = (row for row in reader if any(cell.strip() for cell in row))

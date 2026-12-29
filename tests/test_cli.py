@@ -1642,6 +1642,14 @@ def test_cli_load_scenes_unknown_duration(
     assert [(row[1], row[4]) for row in rows] == [("1", "90"), ("91", "210"), ("211", expected_end)]
 
 
+def test_cli_load_scenes_byte_order_mark(tmp_path: Path):
+    """A CSV file starting with a byte order mark, e.g. saved by Excel, must be accepted."""
+    scenes = tmp_path.joinpath("scenes.csv")
+    scenes.write_text("Start Frame\n1\n31\n", encoding="utf-8-sig")
+    result = _run_scenedetect("-i", DEFAULT_VIDEO_PATH, "load-scenes", "-i", str(scenes))
+    assert result.returncode == 0, result.stderr
+
+
 def test_cli_load_scenes_round_trip():
     """Verify we can use `load-scenes` and get the same scenes as output with `list-scenes`."""
     scenes_csv = """
