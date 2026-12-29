@@ -1856,8 +1856,8 @@ def save_edl_command(
     assert isinstance(ctx, CliContext)
 
     start_timecode = ctx.config.get_value("save-edl", "start-timecode", start_timecode)
-    if start_timecode is not None and start_timecode.strip():
-        assert ctx.video_stream is not None
+    # There is no video if `-i` is missing. In that case, no commands run.
+    if ctx.video_stream is not None and start_timecode is not None and start_timecode.strip():
         try:
             _parse_edl_start_timecode(start_timecode, ctx.video_stream.frame_rate)
         except ValueError as ex:

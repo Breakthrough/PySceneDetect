@@ -1560,6 +1560,12 @@ def test_cli_save_edl_valid_start_timecode(tmp_path: Path, value: str):
     assert expected in next(tmp_path.glob("*.edl")).read_text()
 
 
+def test_cli_save_edl_start_timecode_without_input():
+    """Without `-i`, the start timecode must not cause a traceback."""
+    exit_code, output = invoke_cli(["save-edl", "--start-timecode", "01:00:00:00"])
+    assert exit_code == 0, output
+
+
 @pytest.mark.skipif(condition=not is_ffmpeg_available(), reason="ffmpeg is not available")
 @pytest.mark.parametrize("time_args, expected_end", [([], 480), (["time", "-e", "300"], 300)])
 def test_cli_split_video_expand_unknown_duration(
