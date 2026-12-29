@@ -1627,11 +1627,12 @@ def save_images_command(
         height = ctx.config.get_value("save-images", "height")
         width = ctx.config.get_value("save-images", "width")
     scale_method = ctx.config.get_value("save-images", "scale-method")
-    quality = (
-        (DEFAULT_WEBP_QUALITY if webp else DEFAULT_JPG_QUALITY)
-        if ctx.config.is_default("save-images", "quality")
-        else ctx.config.get_value("save-images", "quality")
-    )
+    if quality is None:
+        quality = (
+            (DEFAULT_WEBP_QUALITY if webp else DEFAULT_JPG_QUALITY)
+            if ctx.config.is_default("save-images", "quality")
+            else ctx.config.get_value("save-images", "quality")
+        )
     compression = ctx.config.get_value("save-images", "compression", compression)
     image_extension = "jpg" if jpeg else "png" if png else "webp"
     valid_params = get_cv2_imwrite_params()
