@@ -531,8 +531,6 @@ class FrameTimecode:
         *NOTE*: This will not be correct for variable framerate videos.
         """
         assert self._rate is not None
-        if not math.isfinite(seconds):
-            raise ValueError("Timecode must be finite.")
         return round(seconds * self._rate)
 
     def _timecode_to_seconds(self, input: str) -> float:
@@ -688,6 +686,8 @@ class FrameTimecode:
         return self.frame_num >= self._get_other_as_frames(other)
 
     def __iadd__(self, other: "TimecodeLike") -> "FrameTimecode":
+        if isinstance(other, float) and not math.isfinite(other):
+            raise ValueError("Timecode must be finite.")
         # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
         # A bare `Timecode` is treated as its own internal time.
         if isinstance(other, FrameTimecode):
@@ -748,6 +748,8 @@ class FrameTimecode:
         return to_return
 
     def __isub__(self, other: "TimecodeLike") -> "FrameTimecode":
+        if isinstance(other, float) and not math.isfinite(other):
+            raise ValueError("Timecode must be finite.")
         # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
         # A bare `Timecode` is treated as its own internal time.
         if isinstance(other, FrameTimecode):
@@ -850,8 +852,6 @@ class FrameTimecode:
                 )
             return float(other) / float(self._rate)
         if isinstance(other, float):
-            if not math.isfinite(other):
-                raise ValueError("Timecode must be finite.")
             return other
         if isinstance(other, str):
             return self._timecode_to_seconds(other)
