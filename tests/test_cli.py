@@ -1615,6 +1615,18 @@ def test_cli_split_video_expand_unknown_duration(
     assert split_scenes[-1][0].frame_num < split_scenes[-1][1].frame_num == expected_end
 
 
+def test_cli_split_video_expand_unknown_duration_drop_short_scenes(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    """If the last scene was dropped, the end of the video is not known."""
+    monkeypatch.setattr("scenedetect._cli.check_split_video_requirements", lambda **kwargs: None)
+    monkeypatch.setattr("scenedetect._cli.commands.split_video_ffmpeg", lambda **kwargs: None)
+    args = ["-i", RAW_H264_VIDEO_PATH, "--drop-short-scenes", "detect-content"]
+    exit_code, output = invoke_cli([*args, "split-video", "--expand"])
+    assert exit_code == 0, output
+    assert "Cannot --expand the last scene" in caplog.text
+
+
 def _run_scenedetect(*args: str) -> subprocess.CompletedProcess[str]:
     """Run the CLI in a new process. Use this for tests where an error is expected."""
     command = [*SCENEDETECT_CMD.split(" "), *args]

@@ -259,7 +259,11 @@ def split_video(
         video_duration = context.video_stream.duration
         if video_duration is not None and video_duration > 0:
             end = max(end, video_duration)
-        elif context.end_time is not None or context.duration is not None:
+        elif (
+            context.end_time is not None
+            or context.duration is not None
+            or context.drop_short_scenes
+        ):
             logger.warning("Cannot --expand the last scene: the video duration is not known.")
         scenes = expand_scenes_to_bounds(scenes, start=context.video_stream.base_timecode, end=end)
 
