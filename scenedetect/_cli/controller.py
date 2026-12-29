@@ -206,7 +206,10 @@ def _read_scene_starts(context: CliContext) -> list[FrameTimecode]:
     column = context.load_scenes_column_name
     frame_rate = context.video_stream.frame_rate
     scene_starts = []
-    with open(context.load_scenes_input) as input_file:
+    # Some programs, such as Excel, add a byte order mark to UTF-8 files.
+    with open(
+        context.load_scenes_input, encoding="utf-8-sig", errors="backslashreplace", newline=""
+    ) as input_file:
         reader = csv.reader(input_file)
         # Ignore blank rows. These are common in files that were edited by hand.
         rows = (row for row in reader if any(cell.strip() for cell in row))
@@ -236,7 +239,7 @@ def _find_end_of_video(video: VideoStream) -> FrameTimecode:
     logger.info("The video duration is not known, reading the video to find it...")
     while video.read(decode=False) is not False:
         pass
-    end_time = video.position + 1
+    end_time = video.position + 1 if video.frame_number > 0 else video.base_timecode
     video.reset()
     return end_time
 
@@ -246,7 +249,10 @@ def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
 
     # `SceneDetector` works on cuts, so we have to skip the first scene and place the first cut
     # point where the next scenes starts.
-    cut_list = _read_scene_starts(context)[1:]
+    try:
+        cut_list = _read_scene_starts(context)[1:]
+    except csv.Error as ex:
+        raise _InvalidSceneFile(str(ex)) from ex
 
     start_time = context.video_stream.base_timecode
     if context.start_time is not None:
@@ -262,6 +268,8 @@ def _load_scenes(context: CliContext) -> tuple[SceneList, CutList]:
         end_time = video_duration if end_time is None else min(end_time, video_duration)
     elif end_time is None:
         end_time = _find_end_of_video(context.video_stream)
+        if start_time >= end_time:
+            raise _InvalidSceneFile("the start time is not before the end of the video.")
 
     cut_list = [cut for cut in cut_list if cut < end_time]
     scene_list = get_scenes_from_cuts(cut_list=cut_list, start_pos=start_time, end_pos=end_time)

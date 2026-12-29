@@ -1663,6 +1663,35 @@ def test_cli_load_scenes_invalid_file(tmp_path: Path, csv_text: str, expected: s
     assert "Traceback" not in result.stdout
 
 
+def test_cli_load_scenes_byte_order_mark(tmp_path: Path):
+    """Excel adds a byte order mark to UTF-8 files."""
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_bytes(b"\xef\xbb\xbfStart Frame\r\n1\r\n91\r\n")
+    result = _run_scenedetect("-i", DEFAULT_VIDEO_PATH, "load-scenes", "-i", str(scenes))
+    assert result.returncode == 0, result.stdout
+    assert "Loaded 2 scenes" in result.stdout
+
+
+def test_cli_load_scenes_invalid_encoding(tmp_path: Path):
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_bytes(b"Start Frame\n1\n\xff\xfe\x81\n")
+    result = _run_scenedetect("-i", DEFAULT_VIDEO_PATH, "load-scenes", "-i", str(scenes))
+    assert result.returncode != 0
+    assert "line 3 has an invalid value" in result.stdout
+    assert "Traceback" not in result.stdout
+
+
+def test_cli_load_scenes_start_after_end_of_unknown_duration(tmp_path: Path):
+    """This video has 480 frames, but the file does not contain its duration."""
+    scenes = tmp_path / "scenes.csv"
+    scenes.write_text("Start Frame\n1\n91\n")
+    args = ["-i", RAW_H264_VIDEO_PATH, "time", "-s", "500", "load-scenes", "-i", str(scenes)]
+    result = _run_scenedetect(*args)
+    assert result.returncode != 0
+    assert "the start time is not before the end of the video" in result.stdout
+    assert "Traceback" not in result.stdout
+
+
 @pytest.mark.parametrize("backend", ["opencv", "pyav"])
 @pytest.mark.parametrize("time_args, expected_end", [([], "480"), (["time", "-e", "300"], "300")])
 def test_cli_load_scenes_unknown_duration(

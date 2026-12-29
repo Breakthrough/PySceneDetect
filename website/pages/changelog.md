@@ -33,6 +33,8 @@ Thanks to @Davidvisualstudio007, @EnesSoydan, @rishi02102017, @goranai, @hskl18,
  - [bugfix] Invalid values for `save-images --frame-margin` and `save-edl --start-timecode` now give a usage error before detection starts, instead of a traceback after it
  - [bugfix] The `high-quality`, `rate-factor`, `preset`, `quiet` and `expand` settings in the `[split-video]` section of a config file are no longer ignored, and `copy` and `mkvmerge` no longer give a usage error
  - [bugfix] `split-video --rate-factor 0` (lossless) is no longer ignored
+ - [bugfix] `load-scenes` now accepts CSV files that start with a byte order mark, e.g. from Excel
+ - [bugfix] `load-scenes` now gives an error if the `time -s`/`--start` time is after the end of a video with an unknown duration
 
 #### API Changes
 
