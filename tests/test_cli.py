@@ -806,6 +806,28 @@ Scene Number,Start Frame,Start Timecode,Start Time (seconds),End Frame,End Timec
     assert output_path.read_text() == EXPECTED_CSV_OUTPUT
 
 
+@pytest.mark.parametrize("separator", ["", "||"])
+def test_config_file_invalid_col_separator(tmp_path: Path, separator: str):
+    """Column separators must be rejected during config loading if not a single character."""
+    config_path = tmp_path / "config.cfg"
+    config_path.write_text(f"[list-scenes]\ncol-separator = {separator}\n")
+    with pytest.raises(ConfigLoadFailure) as ex:
+        ConfigRegistry(str(config_path))
+    assert any(
+        "Invalid value for [list-scenes] option 'col-separator'" in message
+        for _, message in ex.value.init_log
+    )
+
+
+@pytest.mark.parametrize("separator, expected", [(",", ","), ("|", "|"), (r"\t", "\t")])
+def test_config_file_valid_col_separator(tmp_path: Path, separator: str, expected: str):
+    """Single characters, including escaped characters, remain valid."""
+    config_path = tmp_path / "config.cfg"
+    config_path.write_text(f"[list-scenes]\ncol-separator = {separator}\n")
+    config = ConfigRegistry(str(config_path))
+    assert config.get_value("list-scenes", "col-separator") == expected
+
+
 def test_cli_list_scenes_rejects_multichar_col_separator(tmp_path: Path):
     """Test `list-scenes` command with custom delimiters set in a config file."""
     config_path = tmp_path.joinpath("config.cfg")
