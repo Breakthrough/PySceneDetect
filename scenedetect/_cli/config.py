@@ -314,10 +314,12 @@ class EscapedString(ValidatedValue):
 
 
 class EscapedChar(EscapedString):
-    """Strings that can contain escape sequences but can be a maximum of 1 character in length."""
+    """A string containing exactly one character after escape sequences are decoded."""
 
     def __init__(self, value: str):
-        super().__init__(value, length_limit=1)
+        super().__init__(value)
+        if len(self.value) != 1:
+        raise OptionParseFailure("Value must be exactly one character.")
 
     @staticmethod
     def from_config(config_value: str, default: "EscapedString") -> "EscapedChar":
