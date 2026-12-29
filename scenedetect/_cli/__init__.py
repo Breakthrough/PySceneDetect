@@ -1263,7 +1263,7 @@ Customized filenames:
     "-q",
     is_flag=True,
     flag_value=True,
-    default=False,
+    default=None,
     help="Hide output from external video splitting tool.{}".format(
         USER_CONFIG.get_help_string("split-video", "quiet")
     ),
@@ -1330,7 +1330,7 @@ Customized filenames:
     "--expand",
     is_flag=True,
     flag_value=True,
-    default=False,
+    default=None,
     help="Extend the first/last output clips to cover the full input video, even if `time -s/-e` limited the analysis window. Useful for keeping content outside the analyzed region attached to the adjacent split.{}".format(
         USER_CONFIG.get_help_string("split-video", "expand")
     ),
@@ -1340,14 +1340,14 @@ def split_video_command(
     ctx: click.Context,
     output: str | None,
     filename: str | None,
-    quiet: bool,
+    quiet: bool | None,
     copy: bool,
     high_quality: bool,
     rate_factor: int | None,
     preset: str | None,
     args: str | None,
     mkvmerge: bool,
-    expand: bool,
+    expand: bool | None,
 ):
     ctx = ctx.obj
     assert isinstance(ctx, CliContext)

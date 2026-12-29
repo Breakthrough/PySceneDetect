@@ -958,6 +958,37 @@ def test_cli_split_video_config_settings(
     assert checked == [expected_args == "mkvmerge"]
 
 
+@pytest.mark.parametrize(
+    ("config", "args", "quiet", "expand"),
+    [
+        ("", [], False, False),
+        ("quiet = yes", [], True, False),
+        ("expand = yes", [], False, True),
+        ("", ["--quiet", "--expand"], True, True),
+    ],
+)
+def test_cli_split_video_config_flags(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    config: str,
+    args: list[str],
+    quiet: bool,
+    expand: bool,
+):
+    config_path = tmp_path / "scenedetect.cfg"
+    config_path.write_text(f"[split-video]\n{config}\n")
+    calls = []
+    monkeypatch.setattr("scenedetect._cli.check_split_video_requirements", lambda **kwargs: None)
+    monkeypatch.setattr(
+        "scenedetect._cli.commands.split_video_ffmpeg", lambda **kwargs: calls.append(kwargs)
+    )
+    command = ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH, "time", "-s", "10", "-e", "40"]
+    exit_code, output = invoke_cli([*command, DEFAULT_DETECTOR, "split-video", *args])
+    assert exit_code == 0, output
+    assert len(calls) == 1 and calls[0]["show_output"] is not quiet
+    assert (calls[0]["scene_list"][0][0].frame_num == 0) is expand
+
+
 @pytest.mark.parametrize("setting", ["preset = slow", "rate-factor = 0", "args = -c:v libx265"])
 def test_cli_split_video_config_conflict(tmp_path: Path, setting: str):
     """`copy` cannot be used with an encoder setting that is also in the config file."""
