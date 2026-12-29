@@ -128,25 +128,8 @@ def test_cli_crop():
 
 
 def test_cli_crop_from_config(tmp_path: Path):
-    """Use the configured crop when --crop is omitted."""
-    from click.testing import CliRunner
-
-    from scenedetect._cli import scenedetect as scenedetect_cli
-    from tests.helpers import close_video_stream
-
-    config_path = tmp_path / "scenedetect.cfg"
-    config_path.write_text("[global]\ncrop = 0 0 159 179\n")
-    context = CliContext()
-    try:
-        result = CliRunner().invoke(
-            scenedetect_cli, ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH], obj=context
-        )
-        assert result.exit_code == 0, result.output
-        assert context.scene_manager is not None
-        assert context.scene_manager.crop == (0, 0, 159, 179)
-    finally:
-        if context.video_stream is not None:
-            close_video_stream(context.video_stream)
+    scene_manager = _cli_scene_manager(tmp_path, "crop = 0 0 159 179")
+    assert scene_manager.crop == (0, 0, 159, 179)
 
 
 def test_cli_crop_rejects_invalid():
@@ -185,10 +168,15 @@ def test_cli_downscale(
     expected_downscale: int,
 ):
     """Test `-d`/`--downscale` on the CLI and `downscale` in `[global]`, including `0` for auto."""
+    scene_manager = _cli_scene_manager(tmp_path, config, *cli_args)
+    assert scene_manager.auto_downscale is expected_auto
+    assert scene_manager.downscale == expected_downscale
+
+
+def _cli_scene_manager(tmp_path: Path, config: str, *cli_args: str) -> scenedetect.SceneManager:
     from click.testing import CliRunner
 
     from scenedetect._cli import scenedetect as scenedetect_cli
-    from scenedetect._cli.context import CliContext
     from tests.helpers import close_video_stream
 
     config_path = tmp_path / "scenedetect.cfg"
@@ -197,13 +185,12 @@ def test_cli_downscale(
     try:
         result = CliRunner().invoke(
             scenedetect_cli,
-            ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH, *cli_args, "time", "-e", "1"],
+            ["-c", str(config_path), "-i", DEFAULT_VIDEO_PATH, *cli_args],
             obj=context,
         )
         assert result.exit_code == 0, result.output
         assert context.scene_manager is not None
-        assert context.scene_manager.auto_downscale is expected_auto
-        assert context.scene_manager.downscale == expected_downscale
+        return context.scene_manager
     finally:
         if context.video_stream is not None:
             close_video_stream(context.video_stream)
