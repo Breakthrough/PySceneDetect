@@ -252,6 +252,8 @@ class VideoStreamMoviePy(VideoStream):
             self._last_frame = _retry_on_oserror(
                 "seek", lambda: self._reader.get_frame(target.seconds)
             )
+            # A previous `read` may have reached the end of the video.
+            self._eof = False
             if hasattr(self._reader, "last_read") and target >= duration:
                 raise SeekError("MoviePy > 2.0 does not have proper EOF semantics (#461).")
             self._frame_number = min(
@@ -311,4 +313,4 @@ class VideoStreamMoviePy(VideoStream):
             self._last_frame_rgb = cv2.cvtColor(self._last_frame, cv2.COLOR_BGR2RGB)
             assert self._last_frame_rgb is not None
             return self._last_frame_rgb
-        return not self._eof
+        return True

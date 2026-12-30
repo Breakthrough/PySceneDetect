@@ -485,6 +485,28 @@ def test_properties_after_close(
     assert _video_properties(stream) == expected
 
 
+def test_read_after_seeking_back_from_end(vs_type: ty.Callable[..., VideoStream], auto_close):
+    """Reaching the end of the video must not affect reads after seeking back."""
+    stream = auto_close(vs_type(get_absolute_path("resources/testvideo.mp4")))
+    stream.seek(700)
+    while stream.read(decode=False) is not False:
+        pass
+    stream.seek(10)
+    assert stream.read() is not False
+    assert stream.frame_number == 11
+
+
+def test_read_no_decode_until_end(vs_type: ty.Callable[..., VideoStream], auto_close):
+    """`read(decode=False)` must succeed for every frame, including the last one."""
+    stream = auto_close(vs_type(get_absolute_path("resources/testvideo.mp4")))
+    stream.seek(700)
+    num_reads = 0
+    while stream.read(decode=False) is not False:
+        num_reads += 1
+    assert num_reads == 20
+    assert stream.frame_number == 720
+
+
 def test_context_manager(vs_type: type[VideoStream]):
     """`with open_video(path) as video:` must yield the stream and close it on exit."""
     path = get_absolute_path("resources/testvideo.mp4")
