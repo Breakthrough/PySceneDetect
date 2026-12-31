@@ -98,6 +98,7 @@ class CliContext:
 
     def __init__(self):
         # State:
+        self.commands_completed = False
         self.config: ConfigRegistry = USER_CONFIG
         self.quiet_mode: bool | None = None
         self.scene_manager: SceneManager | None = None

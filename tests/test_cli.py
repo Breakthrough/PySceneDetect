@@ -220,6 +220,16 @@ def test_cli_info_command(info_command):
     assert invoke_scenedetect(info_command) == 0
 
 
+@pytest.mark.parametrize("info_command", ["help list-scenes", "version", "about"])
+def test_cli_chained_info_command(info_command: str, tmp_path: Path):
+    """An info command should exit before running queued output commands."""
+    assert (
+        invoke_scenedetect("-i {VIDEO} list-scenes {INFO}", INFO=info_command, output_dir=tmp_path)
+        == 0
+    )
+    assert not list(tmp_path.glob("*.csv"))
+
+
 def test_cli_time_validate_options():
     """Validate behavior of setting parameters via the `time` command."""
     base_command = "-i {VIDEO} time {TIME} {DETECTOR}"
@@ -1326,7 +1336,9 @@ def test_cli_list_scenes_save_html_config(tmp_path: Path):
 def test_cli_save_html(tmp_path: Path):
     """Test `save-html` command."""
     base_command = "-i {VIDEO} -s {STATS} time {TIME} {DETECTOR} {COMMAND}"
-    assert invoke_scenedetect(base_command, COMMAND="save-html", output_dir=tmp_path) == 0
+    assert invoke_scenedetect(base_command, COMMAND="save-html -h 60", output_dir=tmp_path) == 0
+    report = tmp_path / f"{DEFAULT_VIDEO_NAME}-Scenes.html"
+    assert 'height="60"' in report.read_text(encoding="utf-8")
     # The global -o option should also apply when no images are saved.
     assert (
         invoke_scenedetect(

@@ -11,7 +11,6 @@
 #
 """Entry point for PySceneDetect's command-line interface."""
 
-import sys
 from logging import getLogger
 
 from scenedetect._cli import scenedetect
@@ -24,15 +23,11 @@ def main():
     """PySceneDetect command-line interface (CLI) entry point."""
     context = CliContext()
     try:
-        # Process command line arguments and subcommands to initialize the context.
-        scenedetect.main(obj=context)  # Parse CLI arguments with registered callbacks.
+        scenedetect.main(obj=context)
     except SystemExit as exit:
-        help_command = any(arg in sys.argv for arg in ["-h", "--help"])
-        if help_command or exit.code != 0:
+        if exit.code != 0 or not context.commands_completed:
             raise
 
-    # If we get here, processing the command line and loading the context worked. Let's run
-    # the controller if we didn't process any help requests.
     logger = getLogger("pyscenedetect")
     # Ensure log messages don't conflict with any progress bars. If we're in quiet mode, where
     # no progress bars get created, we instead create a fake context manager. This is done here
