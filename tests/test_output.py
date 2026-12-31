@@ -630,12 +630,24 @@ def test_write_scene_list_edl_with_start_timecode_invalid_format(tmp_path: Path,
     assert output_path.read_text(encoding="utf-8") == "existing output"
 
 
+def test_write_scene_list_edl_timecode_wraps_at_midnight(tmp_path: Path):
+    """Timecode is 24-hour, so an event that runs past 23:59:59:FF wraps back to 00:00:00:00
+    instead of writing an invalid hour of 24 or more."""
+    scenes = _fake_scenes(_FPS_CFR, [(0, 30)])
+    output_path = tmp_path / "scenes.edl"
+    write_scene_list_edl(output_path, scenes, start_timecode="23:59:59:00")
+    assert "001  AX V     C        23:59:59:00 00:00:00:00 23:59:59:00 00:00:00:00" in (
+        output_path.read_text()
+    )
+
+
 @pytest.mark.parametrize(
     "bad_value",
     [
         "00:60:00:00",  # MM=60
         "00:00:60:00",  # SS=60
         "00:00:00:99",  # FF beyond ceil(30 fps)
+        "24:00:00:00",  # HH=24 (timecode is 24-hour)
     ],
 )
 def test_write_scene_list_edl_with_start_timecode_out_of_range(tmp_path: Path, bad_value: str):
