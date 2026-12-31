@@ -923,6 +923,11 @@ Both the Windows installer and portable distributions now include signed executa
  - [bugfix] `save-fcp --format fcp7` now writes the project structure that Premiere Pro requires. The first clip now starts at 0 on the timeline when only part of a video is processed, and cuts no longer drift at non-standard frame rates [#656](https://github.com/Breakthrough/PySceneDetect/issues/656)
  - [bugfix] An unknown value for a config file option with a fixed set of choices, such as `downscale-method` or `filter-mode`, is now reported as a config error. Previously, `scenedetect` crashed [#664](https://github.com/Breakthrough/PySceneDetect/issues/664)
  - [bugfix] The CLI no longer sometimes fails with an error on Windows after it processes a very short video
+ - [bugfix] `save-images` and `save_images()` no longer hang when they cannot write an image, for example with an invalid file name or a full disk. They now report the write error [#666](https://github.com/Breakthrough/PySceneDetect/pull/666)
+ - [bugfix] The CLI no longer ignores the `crop` setting in the `[global]` section of the config file when `--crop` is not given [#670](https://github.com/Breakthrough/PySceneDetect/pull/670)
+ - [bugfix] `save-images` no longer ignores `-q`/`--quality` for JPEG and WebP images [#671](https://github.com/Breakthrough/PySceneDetect/pull/671)
+ - [bugfix] In the config file, the CLI no longer ignores `filename` in `[list-scenes]` and `[save-html]`, or `no-images` in `[save-html]` [#672](https://github.com/Breakthrough/PySceneDetect/pull/672)
+ - [bugfix] `save-edl` now wraps timecodes from `23:59:59:FF` to `00:00:00:00`. Its `--start-timecode` option now rejects an hour of 24 or more [#677](https://github.com/Breakthrough/PySceneDetect/pull/677)
 
 #### API Changes
 
