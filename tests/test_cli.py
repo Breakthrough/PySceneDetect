@@ -1310,6 +1310,19 @@ def test_cli_save_images_interval_config_file_load_errors(tmp_path: Path, config
     assert any(error in message for _, message in ex.value.init_log)
 
 
+def test_cli_list_scenes_save_html_config(tmp_path: Path):
+    config = tmp_path / "report.cfg"
+    config.write_text(
+        "[list-scenes]\nfilename = mine.csv\n[save-html]\nfilename = my-report.html\nno-images = yes\n"
+    )
+    output = tmp_path / "reports"
+    args = ["-i", DEFAULT_VIDEO_PATH, "-c", str(config), "-o", str(output)]
+    exit_code, log = invoke_cli([*args, "time", "-d", "1s", "list-scenes", "save-html"])
+    assert exit_code == 0, log
+    assert {path.name for path in output.iterdir()} == {"mine.csv", "my-report.html"}
+    assert "<img" not in (output / "my-report.html").read_text().lower()
+
+
 def test_cli_save_html(tmp_path: Path):
     """Test `save-html` command."""
     base_command = "-i {VIDEO} -s {STATS} time {TIME} {DETECTOR} {COMMAND}"

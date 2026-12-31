@@ -1053,7 +1053,6 @@ To customize image generation, specify the `save-images` command before `save-ht
     "--filename",
     "-f",
     metavar="NAME",
-    default="$VIDEO_NAME-Scenes.html",
     type=click.STRING,
     help="Filename format to use for the scene list HTML file. You can use the $VIDEO_NAME macro in the file name. Note that you may have to wrap the format name using single quotes.{}".format(
         USER_CONFIG.get_help_string("save-html", "filename")
@@ -1064,6 +1063,7 @@ To customize image generation, specify the `save-images` command before `save-ht
     "-n",
     is_flag=True,
     flag_value=True,
+    default=None,
     help="Do not include images with the result.{}".format(
         USER_CONFIG.get_help_string("save-html", "no-images")
     ),
@@ -1100,7 +1100,7 @@ To customize image generation, specify the `save-images` command before `save-ht
 def save_html_command(
     ctx: click.Context,
     filename: str | None,
-    no_images: bool,
+    no_images: bool | None,
     image_width: int | None,
     image_height: int | None,
     show: bool,
@@ -1157,7 +1157,6 @@ Without cut list (RFC 4180 compliant CSV):
     "--filename",
     "-f",
     metavar="NAME",
-    default="$VIDEO_NAME-Scenes.csv",
     type=click.STRING,
     help="Filename format to use for the scene list CSV file. You can use the $VIDEO_NAME macro in the file name. Note that you may have to wrap the name using single quotes or use escape characters (e.g. -f \\$VIDEO_NAME-Scenes.csv).{}".format(
         USER_CONFIG.get_help_string("list-scenes", "filename")
