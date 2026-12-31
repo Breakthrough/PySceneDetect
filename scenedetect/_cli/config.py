@@ -319,7 +319,7 @@ class EscapedChar(EscapedString):
     def __init__(self, value: str):
         super().__init__(value)
         if len(self.value) != 1:
-        raise OptionParseFailure("Value must be exactly one character.")
+            raise OptionParseFailure("Value must be exactly one character.")
 
     @staticmethod
     def from_config(config_value: str, default: "EscapedString") -> "EscapedChar":
