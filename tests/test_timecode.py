@@ -830,6 +830,7 @@ def test_non_finite_timecode_rejected():
         with pytest.raises(ValueError, match="finite"):
             FrameTimecode(timecode=1.0, fps=30.0) - bad
 
+
 def test_non_finite_comparisons_allowed():
     """Comparisons keep main-branch semantics: inf/nan operands must not raise.
 
@@ -840,5 +841,5 @@ def test_non_finite_comparisons_allowed():
     assert pos <= math.inf
     assert pos > -math.inf
     assert pos >= -math.inf
-    assert not pos == math.nan
+    assert (pos == math.nan) is False
     assert pos != math.nan
