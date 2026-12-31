@@ -366,6 +366,8 @@ def _edl_timecode(timecode: FrameTimecode) -> str:
     (about 3.6 seconds per hour). Rates that are neither whole numbers nor ``N * 1000/1001`` have
     no nominal rate; for those, ``HH:MM:SS`` follows wall-clock seconds and ``FF`` counts frames
     from the first frame of that second, matching :func:`_parse_edl_start_timecode`.
+
+    Timecode is 24-hour, so an event that runs past midnight wraps back to ``00:00:00:00``.
     """
     frame_rate = timecode.frame_rate
     assert frame_rate is not None
@@ -382,7 +384,8 @@ def _edl_timecode(timecode: FrameTimecode) -> str:
             total_seconds += 1
         frames_part = frames - _edl_second_start_frame(total_seconds, frame_rate)
     hours, minutes, seconds = (
-        total_seconds // 3600,
+        # SMPTE timecode is 24-hour: an event that runs past midnight wraps back to 00:00:00:00.
+        (total_seconds // 3600) % 24,
         (total_seconds // 60) % 60,
         total_seconds % 60,
     )
@@ -412,9 +415,9 @@ def _parse_edl_start_timecode(value: str, frame_rate: Fraction | float) -> int:
     hours, minutes, seconds, frames = (int(p) for p in parts)
     nominal_rate = _edl_nominal_rate(frame_rate)
     max_frames = nominal_rate if nominal_rate is not None else math.ceil(float(frame_rate))
-    if minutes >= 60 or seconds >= 60 or frames >= max_frames:
+    if hours >= 24 or minutes >= 60 or seconds >= 60 or frames >= max_frames:
         raise ValueError(
-            f"Invalid start timecode {value!r}: MM<60, SS<60, FF<{max_frames} required."
+            f"Invalid start timecode {value!r}: HH<24, MM<60, SS<60, FF<{max_frames} required."
         )
     total_seconds = hours * 3600 + minutes * 60 + seconds
     if nominal_rate is not None:
