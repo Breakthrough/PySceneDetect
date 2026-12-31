@@ -146,6 +146,8 @@ def framerate_to_fraction(fps: "FrameRate | numbers.Rational") -> Fraction:
     """
     if isinstance(fps, numbers.Rational) and not isinstance(fps, Fraction):
         fps = Fraction(int(fps.numerator), int(fps.denominator))
+    if isinstance(fps, float) and not math.isfinite(fps):
+        raise ValueError("Framerate must be finite.")
     if fps <= MAX_FPS_DELTA:
         raise ValueError("Framerate must be positive and greater than zero.")
     if isinstance(fps, Fraction):
@@ -276,6 +278,8 @@ class FrameTimecode:
         if isinstance(timecode, str):
             self._time = _Seconds(self._timecode_to_seconds(timecode))
         elif isinstance(timecode, float):
+            if not math.isfinite(timecode):
+                raise ValueError("Timecode must be finite.")
             if timecode < 0.0:
                 raise ValueError("Timecode frame number must be positive and greater than zero.")
             self._time = _Seconds(timecode)
@@ -682,6 +686,8 @@ class FrameTimecode:
         return self.frame_num >= self._get_other_as_frames(other)
 
     def __iadd__(self, other: "TimecodeLike") -> "FrameTimecode":
+        if isinstance(other, float) and not math.isfinite(other):
+            raise ValueError("Timecode must be finite.")
         # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
         # A bare `Timecode` is treated as its own internal time.
         if isinstance(other, FrameTimecode):
@@ -742,6 +748,8 @@ class FrameTimecode:
         return to_return
 
     def __isub__(self, other: "TimecodeLike") -> "FrameTimecode":
+        if isinstance(other, float) and not math.isfinite(other):
+            raise ValueError("Timecode must be finite.")
         # Narrow `other`'s internal time once so pyright can track it through the dispatch below.
         # A bare `Timecode` is treated as its own internal time.
         if isinstance(other, FrameTimecode):
