@@ -376,6 +376,8 @@ class VideoStreamAv(VideoStream):
         if not self.is_seekable:
             raise SeekError("Stream is not seekable.")
         beginning = target == 0
+        # Only positions of frames (which are backed by a PTS) are affected by timestamp rounding.
+        is_position = isinstance(target._time, Timecode)
 
         target = self.base_timecode + target
         if target >= 1:
@@ -455,13 +457,15 @@ class VideoStreamAv(VideoStream):
         # must be read before it can be compared, otherwise `seek(1)` would leave the next `read()`
         # on the first frame.
         #
-        # Timestamps can be rounded to the stream time base (e.g. milliseconds in Matroska), so the
-        # frame before the target can be one tick earlier than `target`. Allow for this unless a
-        # tick is too close to the length of a frame.
-        rounding = Timecode(
-            pts=int(self._frame_period(stream_time_base) > 2), time_base=stream_time_base
-        )
-        while self._timecode is None or self.position + rounding < target:
+        # Timestamps can be rounded, e.g. to milliseconds in Matroska, and stay rounded if the video
+        # is then copied to a container with a finer time base. The frame before the position of a
+        # frame can thus be slightly earlier than `target`. Allow for 1 ms (or 1 tick if longer),
+        # but never more than 1/4 of a frame.
+        tolerance = Timecode(pts=0, time_base=stream_time_base)
+        if is_position:
+            seconds = min(max(Fraction(1, 1000), stream_time_base), 1 / (4 * self.frame_rate))
+            tolerance = Timecode(pts=int(seconds / stream_time_base), time_base=stream_time_base)
+        while self._timecode is None or self.position + tolerance < target:
             if self.read(decode=False) is False:
                 break
         self._frames_decoded = self.frame_number
