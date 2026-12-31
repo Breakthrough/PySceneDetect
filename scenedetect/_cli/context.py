@@ -371,7 +371,9 @@ class CliContext:
 
         # If crop was set, make sure it's valid (e.g. it should cover at least a single pixel).
         try:
-            crop = self.config.get_value("global", "crop", CropValue(crop))
+            crop = self.config.get_value(
+                "global", "crop", CropValue(crop) if crop is not None else None
+            )
             if crop is not None:
                 (min_x, min_y) = crop[0:2]
                 assert self.video_stream is not None
