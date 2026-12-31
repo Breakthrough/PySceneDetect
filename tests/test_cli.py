@@ -1150,6 +1150,34 @@ def _invoke_save_images(
 
 
 @pytest.mark.parametrize(
+    "args,config,expected",
+    [
+        ([], None, 95),
+        (["-w"], None, 100),
+        ([], "quality = 10", 10),
+        (["-q", "0"], None, 0),
+        (["-w", "--quality", "95"], "quality = 10", 95),
+        (["-p", "-c", "3", "-q", "95"], None, 3),
+    ],
+)
+def test_cli_save_images_encoder_param(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    args: list[str],
+    config: str | None,
+    expected: int,
+):
+    params = []
+    monkeypatch.setattr(
+        "scenedetect._cli.commands.save_images_impl",
+        lambda **kwargs: params.append(kwargs["encoder_param"]),
+    )
+    exit_code, output = _invoke_save_images(tmp_path, args, config)
+    assert exit_code == 0, output
+    assert params == [expected]
+
+
+@pytest.mark.parametrize(
     "args,expected",
     [
         # The two scenes are 1.752s and 2.252s long: floor(length / 1s) + 1 images each.
