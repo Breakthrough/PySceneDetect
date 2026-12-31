@@ -23,6 +23,7 @@ from fractions import Fraction
 from types import SimpleNamespace
 
 import av
+import numpy as np
 import pytest
 
 from scenedetect import SceneManager
@@ -496,6 +497,76 @@ def test_missing_pts_ts_follows_timestamps(
         else:
             assert float(actual[i] - actual[i - 1]) == pytest.approx(frame_period, abs=1e-3), i
     assert not [record for record in caplog.records if "backwards" in record.message]
+
+
+def _write_video(path: str, frame_rate: Fraction, num_frames: int = 30):
+    with av.open(path, "w") as output:
+        stream = output.add_stream("mpeg4", rate=frame_rate)
+        stream.width, stream.height = 64, 48
+        for _ in range(num_frames):
+            frame = av.VideoFrame.from_ndarray(np.zeros((48, 64, 3), np.uint8), format="bgr24")
+            output.mux(stream.encode(frame))
+        output.mux(stream.encode())
+
+
+def _read_positions(video: VideoStreamAv) -> list:
+    positions = []
+    while video.read(decode=False) is not False:
+        positions.append(video.position)
+    return positions
+
+
+def _check_seek_to_positions(video: VideoStreamAv):
+    """Seeking to the position of each frame must make the next `read()` return that frame."""
+    positions = _read_positions(video)
+    assert len(positions) == 30
+    for position in positions:
+        video.seek(position)
+        assert video.read(decode=False) is not False
+        assert video.position == position
+
+
+@pytest.mark.parametrize("frame_rate", [Fraction(30), Fraction(30000, 1001)])
+def test_seek_with_rounded_timestamps(tmp_path, frame_rate: Fraction, auto_close):
+    """Matroska rounds timestamps to milliseconds, so at 30 fps frames are 33 or 34 ms apart."""
+    path = str(tmp_path / "video.mkv")
+    _write_video(path, frame_rate)
+    _check_seek_to_positions(auto_close(VideoStreamAv(path)))
+
+
+@pytest.mark.parametrize("frame_rate", [Fraction(30), Fraction(30000, 1001)])
+def test_seek_with_rounded_timestamps_remuxed(tmp_path, frame_rate: Fraction, auto_close):
+    """Timestamps rounded by Matroska stay rounded when the video is copied to an MP4 (the same as
+    `ffmpeg -c copy`), where the error is many ticks of the finer time base."""
+    mkv_path, mp4_path = str(tmp_path / "video.mkv"), str(tmp_path / "video.mp4")
+    _write_video(mkv_path, frame_rate)
+    with av.open(mkv_path) as source, av.open(mp4_path, "w") as output:
+        in_stream = source.streams.video[0]
+        out_stream = output.add_stream_from_template(in_stream)
+        for packet in source.demux(in_stream):
+            if packet.dts is None:
+                continue
+            packet.stream = out_stream
+            output.mux(packet)
+
+    video = auto_close(VideoStreamAv(mp4_path))
+    time_base = video._video_stream.time_base
+    assert time_base is not None and time_base < Fraction(1, 2000)
+    _check_seek_to_positions(video)
+
+
+def test_seek_by_frame_number_high_frame_rate(tmp_path, auto_close):
+    """At high frame rates, rounded timestamps are close to the length of a frame. Allowing for
+    rounding when seeking by frame number would land one frame early."""
+    path = str(tmp_path / "video.mkv")
+    _write_video(path, Fraction(360), num_frames=120)
+    video = auto_close(VideoStreamAv(path))
+    positions = _read_positions(video)
+    assert len(positions) == 120
+    for frame_num in range(len(positions)):
+        video.seek(frame_num)
+        assert video.read(decode=False) is not False
+        assert video.position == positions[frame_num]
 
 
 def test_seek_probe_without_timestamps(test_raw_h264: str, auto_close):
