@@ -1131,7 +1131,7 @@
 <h4 id="cli-changes_5">CLI Changes</h4>
 <ul>
 <li>[bugfix] The default <code>merge</code> filter mode no longer moves or drops a cut that comes after an earlier short scene. The last cut of a merged group is also kept when the next cut is exactly <code>min-scene-len</code> later <a href="https://github.com/Breakthrough/PySceneDetect/issues/645">#645</a></li>
-<li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run. It is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
+<li>[bugfix] <code>scenedetect version</code> no longer fails with an error when <code>mkvmerge</code> is on the <code>PATH</code> but cannot be run, or when <code>ffmpeg</code> or <code>mkvmerge</code> exits with an error. The tool is now shown as <code>Not Installed</code> <a href="https://github.com/Breakthrough/PySceneDetect/issues/648">#648</a></li>
 <li>[bugfix] With exactly 1000 scenes, <code>split-video</code> and <code>save-images</code> now pad scene numbers to four digits (<code>0001</code> to <code>1000</code>), so the files sort in scene order</li>
 <li>[bugfix] The progress bar now updates the number of detected cuts when any detector finds one. Previously, with more than one detector, it only updated when the last detector found a cut</li>
 <li>[bugfix] <code>save-html</code> no longer fails with an error when there are no scenes to write <a href="https://github.com/Breakthrough/PySceneDetect/issues/653">#653</a></li>
@@ -1140,6 +1140,11 @@
 <li>[bugfix] <code>save-fcp --format fcp7</code> now writes the project structure that Premiere Pro requires. The first clip now starts at 0 on the timeline when only part of a video is processed, and cuts no longer drift at non-standard frame rates <a href="https://github.com/Breakthrough/PySceneDetect/issues/656">#656</a></li>
 <li>[bugfix] An unknown value for a config file option with a fixed set of choices, such as <code>downscale-method</code> or <code>filter-mode</code>, is now reported as a config error. Previously, <code>scenedetect</code> crashed <a href="https://github.com/Breakthrough/PySceneDetect/issues/664">#664</a></li>
 <li>[bugfix] The CLI no longer sometimes fails with an error on Windows after it processes a very short video</li>
+<li>[bugfix] <code>save-images</code> and <code>save_images()</code> no longer hang when they cannot write an image, for example with an invalid file name or a full disk. They now report the write error <a href="https://github.com/Breakthrough/PySceneDetect/pull/666">#666</a></li>
+<li>[bugfix] The CLI no longer ignores the <code>crop</code> setting in the <code>[global]</code> section of the config file when <code>--crop</code> is not given <a href="https://github.com/Breakthrough/PySceneDetect/pull/670">#670</a></li>
+<li>[bugfix] <code>save-images</code> no longer ignores <code>-q</code>/<code>--quality</code> for JPEG and WebP images <a href="https://github.com/Breakthrough/PySceneDetect/pull/671">#671</a></li>
+<li>[bugfix] In the config file, the CLI no longer ignores <code>filename</code> in <code>[list-scenes]</code> and <code>[save-html]</code>, or <code>no-images</code> in <code>[save-html]</code> <a href="https://github.com/Breakthrough/PySceneDetect/pull/672">#672</a></li>
+<li>[bugfix] <code>save-edl</code> now wraps timecodes from <code>23:59:59:FF</code> to <code>00:00:00:00</code>. Its <code>--start-timecode</code> option now rejects an hour of 24 or more <a href="https://github.com/Breakthrough/PySceneDetect/pull/677">#677</a></li>
 </ul>
 <h4 id="api-changes_5">API Changes</h4>
 <ul>
