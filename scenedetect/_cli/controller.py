@@ -80,9 +80,12 @@ def run_scenedetect(context: CliContext) -> bool:
             logger.info("No scenes detected.")
 
     # Handle post-processing commands the user wants to run (see scenedetect._cli.commands).
+    success = True
     for handler, kwargs in context.commands:
-        handler(context=context, scenes=scenes, cuts=cuts, **kwargs)
-    return True
+        # Commands that do not report a status return None.
+        if handler(context=context, scenes=scenes, cuts=cuts, **kwargs) is False:
+            success = False
+    return success
 
 
 def _postprocess_scene_list(context: CliContext, scene_list: SceneList) -> SceneList:

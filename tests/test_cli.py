@@ -834,6 +834,25 @@ col-separator = ||
 
 
 @pytest.mark.skipif(condition=not is_ffmpeg_available(), reason="ffmpeg is not available")
+def test_cli_split_video_ffmpeg_failure(tmp_path: Path):
+    result = _run_scenedetect(
+        "-i",
+        DEFAULT_VIDEO_PATH,
+        "-o",
+        str(tmp_path),
+        "time",
+        "-d",
+        "1s",
+        "split-video",
+        "-a",
+        "-c:v missing_encoder",
+    )
+    assert result.returncode == 1
+    assert "Error splitting video (ffmpeg returned" in result.stdout
+    assert "Video splitting completed" not in result.stdout
+
+
+@pytest.mark.skipif(condition=not is_ffmpeg_available(), reason="ffmpeg is not available")
 def test_cli_split_video_ffmpeg(tmp_path: Path):
     """Test `split-video` command using ffmpeg."""
 
@@ -1007,6 +1026,18 @@ def test_cli_split_video_config_conflict(tmp_path: Path, setting: str):
     exit_code, output = invoke_cli(command)
     assert exit_code == 2, output
     assert "cannot be used with copy" in output
+
+
+@pytest.mark.parametrize("return_code, exit_code", [(1, 0), (2, 1)])
+def test_cli_split_video_mkvmerge_status(monkeypatch, caplog, tmp_path, return_code, exit_code):
+    monkeypatch.setattr("scenedetect._cli.check_split_video_requirements", lambda **kwargs: None)
+    monkeypatch.setattr("scenedetect.output.video.invoke_command", lambda args: return_code)
+    args = ["-i", DEFAULT_VIDEO_PATH, "-o", str(tmp_path), "time", "-e", "3", "split-video", "-m"]
+    status, output = invoke_cli(args)
+    assert status == exit_code, output
+    assert ("Video splitting completed" in caplog.text) == (exit_code == 0)
+    assert ("Error splitting video" in caplog.text) == (exit_code == 1)
+    caplog.clear()  # The error for exit code 2 is expected.
 
 
 @pytest.mark.skipif(condition=not is_mkvmerge_available(), reason="mkvmerge is not available")

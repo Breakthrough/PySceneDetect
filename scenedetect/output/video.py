@@ -246,7 +246,9 @@ def split_video_mkvmerge(
             "mkvmerge could not be found on the system."
             " Please install mkvmerge to enable video output support."
         )
-    if ret_val != 0:
+    if ret_val == 1:
+        logger.warning("mkvmerge completed with warnings.")
+    elif ret_val >= 2:
         logger.error("Error splitting video (mkvmerge returned %d).", ret_val)
     return ret_val
 

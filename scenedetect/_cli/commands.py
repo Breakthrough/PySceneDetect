@@ -248,8 +248,8 @@ def split_video(
     show_output: bool,
     ffmpeg_args: str,
     expand: bool,
-):
-    """Handles the `split-video` command."""
+) -> bool:
+    """Handles the `split-video` command. Returns False if splitting fails."""
     del cuts  # split-video only uses scenes.
     assert context.video_stream is not None
 
@@ -280,15 +280,17 @@ def split_video(
     elif not 2 <= extension_length <= 4:
         name_format += ".mp4"
     if use_mkvmerge:
-        split_video_mkvmerge(
+        return_code = split_video_mkvmerge(
             input_video_path=context.video_stream.path,
             scene_list=scenes,
             output_dir=output,
             output_file_template=name_format,
             show_output=show_output,
         )
+        if return_code >= 2:
+            return False
     else:
-        split_video_ffmpeg(
+        return_code = split_video_ffmpeg(
             input_video_path=context.video_stream.path,
             scene_list=scenes,
             output_dir=output,
@@ -297,8 +299,11 @@ def split_video(
             show_progress=not context.quiet_mode,
             show_output=show_output,
         )
+        if return_code:
+            return False
     if scenes:
         logger.info("Video splitting completed, scenes written to disk.")
+    return True
 
 
 def save_chapters(
