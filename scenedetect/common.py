@@ -69,8 +69,6 @@ from dataclasses import dataclass
 from enum import Enum
 from fractions import Fraction
 
-import cv2
-
 ##
 ## Type Aliases
 ##
@@ -162,15 +160,17 @@ def framerate_to_fraction(fps: "FrameRate | numbers.Rational") -> Fraction:
 class Interpolation(Enum):
     """Interpolation method used for image resizing. Based on constants defined in OpenCV."""
 
-    NEAREST = cv2.INTER_NEAREST
+    # Values are OpenCV's `cv2.INTER_*` constants, written out so this module does not need to
+    # import OpenCV (https://scenedetect.com/issues/601).
+    NEAREST = 0
     """Nearest neighbor interpolation."""
-    LINEAR = cv2.INTER_LINEAR
+    LINEAR = 1
     """Bilinear interpolation."""
-    CUBIC = cv2.INTER_CUBIC
+    CUBIC = 2
     """Bicubic interpolation."""
-    AREA = cv2.INTER_AREA
+    AREA = 3
     """Pixel area relation resampling. Provides moire'-free downscaling."""
-    LANCZOS4 = cv2.INTER_LANCZOS4
+    LANCZOS4 = 4
     """Lanczos interpolation over 8x8 neighborhood."""
 
 
