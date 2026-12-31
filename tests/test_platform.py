@@ -22,6 +22,7 @@ import pytest
 
 from scenedetect.platform import (
     CommandTooLong,
+    get_ffmpeg_version,
     get_file_name,
     get_mkvmerge_version,
     get_system_version_info,
@@ -110,11 +111,12 @@ def test_get_mkvmerge_version_parses_output(monkeypatch):
         FileNotFoundError(2, "No such file or directory", "mkvmerge"),
         PermissionError(13, "Permission denied", "mkvmerge"),
         OSError(8, "Exec format error", "mkvmerge"),
+        subprocess.CalledProcessError(127, ["mkvmerge", "--version"]),
     ],
-    ids=["missing", "not-executable", "exec-format-error"],
+    ids=["missing", "not-executable", "exec-format-error", "exits-with-error"],
 )
 def test_get_mkvmerge_version_unusable_binary(monkeypatch, error):
-    """A binary that is present but cannot be executed is reported as not installed."""
+    """A binary that is present but does not work is reported as not installed."""
 
     def raise_error(*args, **kwargs):
         raise error
@@ -122,6 +124,18 @@ def test_get_mkvmerge_version_unusable_binary(monkeypatch, error):
     monkeypatch.setattr(subprocess, "check_output", raise_error)
 
     assert get_mkvmerge_version() is None
+
+
+def test_get_ffmpeg_version_exits_with_error(monkeypatch):
+    """An ffmpeg that starts but exits with an error is reported as not installed."""
+
+    def raise_error(args, **kwargs):
+        raise subprocess.CalledProcessError(127, args)
+
+    monkeypatch.setattr(subprocess, "call", lambda args, **kwargs: 127)
+    monkeypatch.setattr(subprocess, "check_output", raise_error)
+
+    assert get_ffmpeg_version() is None
 
 
 def test_version_info_reports_unusable_mkvmerge(monkeypatch):

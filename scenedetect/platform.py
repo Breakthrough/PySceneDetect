@@ -321,12 +321,17 @@ def get_ffmpeg_path() -> str | None:
 
 
 def get_ffmpeg_version() -> str | None:
-    """Get ffmpeg version identifier, or None if ffmpeg is not found. Uses `get_ffmpeg_path()`."""
+    """Get ffmpeg version identifier, or None if ffmpeg is not found or does not work. Uses
+    `get_ffmpeg_path()`."""
     ffmpeg_path = get_ffmpeg_path()
     if ffmpeg_path is None:
         return None
     # If get_ffmpeg_path() returns a value, the path it returns should be invocable.
-    output = subprocess.check_output(args=[ffmpeg_path, "-version"], text=True)
+    try:
+        output = subprocess.check_output(args=[ffmpeg_path, "-version"], text=True)
+    except subprocess.CalledProcessError:
+        # ffmpeg starts but exits with an error (e.g. a shared library is missing).
+        return None
     output_split = output.split()
     if len(output_split) >= 3 and output_split[1] == "version":
         return output_split[2]
@@ -345,14 +350,14 @@ def get_mkvmerge_path() -> str | None:
 
 
 def get_mkvmerge_version() -> str | None:
-    """Get mkvmerge version identifier, or None if mkvmerge is not found in PATH."""
+    """Get mkvmerge version identifier, or None if mkvmerge is not found or does not work."""
     tool_name = "mkvmerge"
     try:
         output = subprocess.check_output(args=[tool_name, "--version"], text=True)
-    except OSError:
-        # mkvmerge can't be run: it is missing from PATH, not executable, or execution is
-        # blocked by the system (e.g. a noexec mount). Treat all of these as not installed,
-        # the same way get_mkvmerge_path() does.
+    except (OSError, subprocess.CalledProcessError):
+        # mkvmerge can't be run: it is missing from PATH, not executable, execution is blocked
+        # by the system (e.g. a noexec mount), or it exits with an error (e.g. a shared library
+        # is missing). Treat all of these as not installed.
         return None
     output_split = output.split()
     if len(output_split) >= 1 and output_split[0] == tool_name:
