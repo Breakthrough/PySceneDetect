@@ -10,7 +10,10 @@
 # included LICENSE file, or visit one of the above pages for details.
 #
 
+import ntpath
 import os
+import re
+import shutil
 import subprocess
 
 # These tests validate that the CLI itself functions correctly, mainly based on the return
@@ -31,6 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import unquote
 
 import click
 import cv2
@@ -38,6 +42,7 @@ import numpy as np
 import pytest
 
 import scenedetect
+from scenedetect._cli.commands import _html_image_path
 from scenedetect._cli.config import ConfigLoadFailure, ConfigRegistry
 from scenedetect._cli.context import CliContext
 from scenedetect.output import is_ffmpeg_available, is_mkvmerge_available
@@ -1340,6 +1345,48 @@ def test_cli_save_html(tmp_path: Path):
     # Ensure we can still call the now deprecated export-html command.
     assert invoke_scenedetect(base_command, COMMAND="export-html", output_dir=tmp_path) == 0
     # TODO: Check for existence of HTML & image files.
+
+
+@pytest.mark.parametrize("report", ["test.html", "reports/test.html", "报告 空间/test.html"])
+def test_cli_save_html_image_links(tmp_path: Path, report: str):
+    """Image links are relative to the report and survive moving the output tree."""
+    output = tmp_path / "output"
+    scenes = tmp_path / "cuts.csv"
+    scenes.write_text("Start Frame\n1\n26\n51\n")
+    exit_code, log = invoke_cli(
+        [
+            "-i",
+            DEFAULT_VIDEO_PATH,
+            "-o",
+            str(output),
+            "load-scenes",
+            "-i",
+            str(scenes),
+            "save-images",
+            "-n",
+            "1",
+            "-f",
+            "图片 空间/$SCENE_NUMBER",
+            "save-html",
+            "-f",
+            report,
+        ]
+    )
+    assert exit_code == 0, log
+    moved = tmp_path / "moved"
+    shutil.move(output, moved)
+    html = moved / report
+    links = re.findall(r'(?:href|src)="([^"]+)"', html.read_text(encoding="utf-8"))
+    assert len(links) == 6
+    assert all((html.parent / unquote(link)).is_file() for link in links)
+
+
+def test_html_image_path_different_windows_drives(monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr("scenedetect._cli.commands.os.path", ntpath)
+        assert _html_image_path("C:\\images\\scene.jpg", None, "D:\\report.html") == (
+            "C:\\images\\scene.jpg"
+        )
 
 
 def test_cli_moviepy_accepts_frame_rate_override():

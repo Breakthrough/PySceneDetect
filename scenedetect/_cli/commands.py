@@ -16,6 +16,7 @@ current command-line context, as well as the processing result (scenes and cuts)
 """
 
 import logging
+import os
 import webbrowser
 from string import Template
 
@@ -44,6 +45,16 @@ from scenedetect.scene_manager import (
 logger = logging.getLogger("pyscenedetect")
 
 
+def _html_image_path(image: str, output: str | None, html_path: str) -> str:
+    try:
+        return os.path.relpath(
+            os.path.join(output or os.curdir, image), os.path.dirname(html_path) or os.curdir
+        ).replace(os.sep, "/")
+    except ValueError:
+        # Windows paths on different drives cannot be expressed as relative paths.
+        return image
+
+
 def save_html(
     context: CliContext,
     scenes: SceneList,
@@ -66,6 +77,11 @@ def save_html(
     if not html_filename.lower().endswith(".html"):
         html_filename += ".html"
     html_path = get_and_create_path(html_filename, output)
+    if image_filenames and not no_images:
+        image_filenames = {
+            scene: [_html_image_path(image, output, html_path) for image in images]
+            for scene, images in image_filenames.items()
+        }
     write_scene_list_html(
         output_html_filename=html_path,
         scene_list=scenes,
