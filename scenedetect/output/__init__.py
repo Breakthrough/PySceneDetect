@@ -556,7 +556,7 @@ def write_scene_list_fcpx(
     output_path: StrPath | BytePath | ty.TextIO,
     scene_list: SceneList,
     video_path: str | Path,
-    frame_rate: Fraction,
+    frame_rate: Fraction | float,
     frame_size: tuple[int, int],
     video_name: str | None = None,
     source_duration: FrameTimecode | None = None,
@@ -573,6 +573,7 @@ def write_scene_list_fcpx(
         scene_list: List of scenes as pairs of FrameTimecodes. Must not be empty.
         video_path: Path to the source video file; written into the output as a ``file://`` URI.
         frame_rate: Source frame rate as a rational `Fraction` (e.g. ``Fraction(24000, 1001)``).
+            A float is snapped to its canonical rational rate, as in the other writers.
         frame_size: Source resolution as a ``(width, height)`` tuple in pixels.
         video_name: Display name used for the asset, project, and event. Defaults to the stem
             of `video_path`.
@@ -591,6 +592,9 @@ def write_scene_list_fcpx(
     ASSET_ID = "r2"
     FORMAT_ID = "r1"
 
+    # A float rate carries no exact numerator/denominator, so snap it to the canonical form
+    # first, as `write_scene_list_fcp7` does.
+    frame_rate = framerate_to_fraction(float(frame_rate))
     width, height = frame_size
     frame_duration = _rational_seconds(Fraction(frame_rate.denominator, frame_rate.numerator))
     src_uri = video_path.absolute().as_uri()

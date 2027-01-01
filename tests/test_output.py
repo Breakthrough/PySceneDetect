@@ -1002,6 +1002,26 @@ def test_write_scene_list_fcpx(tmp_path: Path):
             assert clip.attrib[attr].endswith("s")
 
 
+def test_write_scene_list_fcpx_accepts_float_frame_rate(tmp_path: Path):
+    """FCPXML accepts a float frame rate, snapping it to the same rational rate as FCP7."""
+    scenes = _fake_scenes(_FPS_NTSC, [(48, 96), (96, 144)])
+    exact_path = tmp_path / "exact.xml"
+    float_path = tmp_path / "float.xml"
+    for path, rate in ((exact_path, _FPS_NTSC), (float_path, float(_FPS_NTSC))):
+        write_scene_list_fcpx(
+            output_path=path,
+            scene_list=scenes,
+            video_path=tmp_path / "fake_video.mp4",
+            frame_rate=rate,
+            frame_size=(1280, 544),
+        )
+
+    assert float_path.read_text() == exact_path.read_text()
+    fmt = ElementTree.parse(float_path).getroot().find("resources/format")
+    assert fmt is not None
+    assert fmt.attrib["frameDuration"] == "1001/24000s"
+
+
 def test_write_scene_list_fcpx_source_duration_and_offsets(tmp_path: Path):
     """Asset duration uses source_duration, clip offsets start at 0s, and sequence matches spine."""
     fps = Fraction(30000, 1001)
