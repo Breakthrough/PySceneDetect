@@ -145,6 +145,9 @@ def get_file_name(file_path: StrPath, include_extension: bool = True) -> str:
         URL components rather than as paths, since a path separator inside a query string or
         fragment is not part of the name. The name is the last non-empty segment of the path
         component, percent-decoded, e.g. https://example.com/videos/clip.mp4?token=1.2 -> clip.
+        The name is always a single file name component: separators produced by decoding
+        (%2F, %5C) also split segments, ":" is replaced with "_", and a name made only of dots
+        or spaces is discarded, so output paths built from it stay in the output directory.
 
         When the path component is empty there is no segment to use, so the host becomes the
         name, e.g. rtsp://192.168.0.1:554 -> 192.168.0.1_554. Userinfo (credentials) is never
@@ -164,20 +167,25 @@ def get_file_name(file_path: StrPath, include_extension: bool = True) -> str:
     file_path = os.fspath(file_path)
     if is_url(file_path):
         parsed = urllib.parse.urlsplit(file_path)
-        segments = [urllib.parse.unquote(seg) for seg in parsed.path.split("/") if seg]
+        # Split after decoding, otherwise %2F and %5C would put separators back into the name.
+        segments = [seg for seg in re.split(r"[/\\]", urllib.parse.unquote(parsed.path)) if seg]
         if not segments:
             # No path to take a name from, so fall back to the host (never the credentials). A
             # host has no extension to remove: stripping after the last "." would turn
             # example.com into example.
             host = parsed.hostname or ""
             return f"{host}_{parsed.port}" if host and parsed.port else host
-        file_name = segments[-1]
+        # ":" would be read as a drive letter on Windows.
+        file_name = segments[-1].replace(":", "_")
     else:
         file_name = os.path.basename(file_path)
     if not include_extension:
         last_dot_pos = file_name.rfind(".")
         if last_dot_pos >= 0:
             file_name = file_name[:last_dot_pos]
+    if is_url(file_path) and not file_name.strip(". "):
+        # "." and ".." refer to directories, so they can't be used as a file name.
+        return ""
     return file_name
 
 
