@@ -15,13 +15,16 @@ This file includes unit tests for the scenedetect.platform module, containing
 all platform/library/OS-specific compatibility fixes.
 """
 
+import os
 import platform
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from scenedetect.platform import (
     CommandTooLong,
+    get_and_create_path,
     get_ffmpeg_version,
     get_file_name,
     get_mkvmerge_version,
@@ -70,6 +73,14 @@ def test_long_command():
         # Neither a path nor a host to derive a name from.
         ("rtsp://", ""),
         ("rtsp://:554", ""),
+        # Percent-encoded separators must not survive decoding (#684).
+        ("https://example.com/videos/..%2f..%2fclip.mp4", "clip"),
+        ("https://example.com/videos/..%5C..%5Cclip.mp4", "clip"),
+        ("https://example.com/videos/%2Fetc%2Fclip.mp4", "clip"),
+        # A ":" would start a drive letter on Windows.
+        ("https://example.com/videos/C%3Aclip.mp4", "C_clip"),
+        # A name made only of dots refers to a directory.
+        ("https://example.com/videos/%2e%2e.mp4", ""),
     ],
 )
 def test_get_file_name_without_extension(path: str, expected: str):
@@ -82,10 +93,22 @@ def test_get_file_name_without_extension(path: str, expected: str):
         ("/tmp/foo.bar", "foo.bar"),
         ("https://example.com/videos/clip.mp4?token=1", "clip.mp4"),
         ("https://example.com/", "example.com"),
+        ("https://example.com/videos/..%2f..%2fclip.mp4", "clip.mp4"),
+        ("https://example.com/videos/%2e%2e", ""),
     ],
 )
 def test_get_file_name_with_extension(path: str, expected: str):
     assert get_file_name(path, include_extension=True) == expected
+
+
+@pytest.mark.parametrize("name", ["..%2f..%2fclip.mp4", "..%5c..%5cclip.mp4", "%2e%2e.mp4"])
+def test_url_file_name_stays_in_output_directory(tmp_path, name: str):
+    output_dir = tmp_path / "a" / "output"
+    video_name = get_file_name(f"https://example.com/videos/{name}", include_extension=False)
+
+    path = get_and_create_path(os.path.join(video_name, "scenes.csv"), output_dir)
+
+    assert Path(path).resolve().is_relative_to(output_dir.resolve())
 
 
 def test_is_url():
