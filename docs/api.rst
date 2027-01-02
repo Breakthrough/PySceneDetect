@@ -21,6 +21,8 @@ The ``scenedetect`` API integrates into Python applications and supports custom 
 
         * :class:`ThresholdDetector <scenedetect.detectors.threshold_detector.ThresholdDetector>`: finds fades in and out using average RGB pixel brightness
 
+        * :class:`TransnetV2Detector <scenedetect.detectors.transnet_v2.TransnetV2Detector>`: finds cuts using the pretrained TransNetV2 neural network (requires ``onnxruntime``)
+
     * :doc:`api/output`: output helpers:
 
         * :func:`split_video_ffmpeg <scenedetect.output.split_video_ffmpeg>` and :func:`split_video_mkvmerge <scenedetect.output.split_video_mkvmerge>` split a video into clips for each detected scene

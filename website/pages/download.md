@@ -110,6 +110,10 @@ Optional video backend packages:
 - [PyAV](https://pyav.org/): `pip install av` (or `pip install "scenedetect[pyav]"`)
 - [MoviePy](https://zulko.github.io/moviepy/): `pip install moviepy` (or `pip install "scenedetect[moviepy]"`)
 
+Optional package for deep learning detection:
+
+- [ONNX Runtime](https://onnxruntime.ai/): `pip install onnxruntime` (or `pip install "scenedetect[onnx]"`, used by `TransnetV2Detector`)
+
 ### Video splitting tools
 
 To split videos into clips, install at least one of these tools (`ffmpeg` is bundled in the Windows builds; the Docker image has both):

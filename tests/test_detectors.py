@@ -314,6 +314,24 @@ def test_detector_rejects_negative_or_non_finite_weights(detector_type, bad_weig
         detector_type(weights=ContentDetector.Components(1.0, 1.0, bad_weight, 0.0))
 
 
+def _fake_onnxruntime(run):
+    """Returns a stub `onnxruntime` module whose session delegates `run` to `run`."""
+
+    class FakeSession:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def run(self, output_names, inputs):
+            return run(output_names, inputs)
+
+    return SimpleNamespace(
+        InferenceSession=FakeSession,
+        SessionOptions=SimpleNamespace,
+        get_available_providers=lambda: [],
+        set_default_logger_severity=lambda severity: None,
+    )
+
+
 @pytest.mark.parametrize(
     "cuts, min_scene_len, filter_mode, expected",
     [
@@ -340,23 +358,12 @@ def test_transnet_v2_filters_every_frame(
 ):
     """Cuts that meet `min_scene_len` must not be lost (#652)."""
 
-    class FakeSession:
-        """Stands in for the model, and predicts a cut on each white frame."""
+    def run(output_names, inputs):
+        """Predict a cut on each white frame."""
+        is_white = inputs["input"].mean(axis=(2, 3, 4)) > 127
+        return [is_white[..., np.newaxis].astype(np.float32)]
 
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def run(self, output_names, inputs):
-            is_white = inputs["input"].mean(axis=(2, 3, 4)) > 127
-            return [is_white[..., np.newaxis].astype(np.float32)]
-
-    fake_onnxruntime = SimpleNamespace(
-        InferenceSession=FakeSession,
-        SessionOptions=SimpleNamespace,
-        get_available_providers=lambda: [],
-        set_default_logger_severity=lambda severity: None,
-    )
-    monkeypatch.setitem(sys.modules, "onnxruntime", fake_onnxruntime)
+    monkeypatch.setitem(sys.modules, "onnxruntime", _fake_onnxruntime(run))
 
     detector = TransnetV2Detector(min_scene_len=min_scene_len, filter_mode=filter_mode)
     detected: list[FrameTimecode] = []
@@ -365,3 +372,36 @@ def test_transnet_v2_filters_every_frame(
         detected += detector.process_frame(FrameTimecode(frame_num, 30.0), frame)
     detected += detector.post_process(FrameTimecode(299, 30.0))
     assert [cut.frame_num for cut in detected] == expected
+
+
+def test_transnet_v2_converts_frames_to_rgb(monkeypatch):
+    """TransNetV2 expects RGB frames, but PySceneDetect provides BGR frames."""
+
+    model_inputs = []
+
+    def run(output_names, inputs):
+        model_inputs.append(inputs["input"])
+        return [np.zeros((*inputs["input"].shape[:2], 1), dtype=np.float32)]
+
+    monkeypatch.setitem(sys.modules, "onnxruntime", _fake_onnxruntime(run))
+
+    detector = TransnetV2Detector()
+    # Solid blue in BGR is (255, 0, 0), which must reach the model as RGB (0, 0, 255).
+    frame = np.zeros((27, 48, 3), dtype=np.uint8)
+    frame[:, :] = (255, 0, 0)
+    for frame_num in range(100):
+        detector.process_frame(FrameTimecode(frame_num, 30.0), frame)
+
+    assert len(model_inputs) == 1
+    assert model_inputs[0].dtype == np.uint8
+    assert model_inputs[0].shape == (2, 100, 27, 48, 3)
+    assert np.all(model_inputs[0] == (0, 0, 255))
+
+
+def test_transnet_v2_is_exported():
+    """TransnetV2Detector is part of the public Python API."""
+    import scenedetect
+    import scenedetect.detectors
+
+    assert scenedetect.TransnetV2Detector is TransnetV2Detector
+    assert scenedetect.detectors.TransnetV2Detector is TransnetV2Detector

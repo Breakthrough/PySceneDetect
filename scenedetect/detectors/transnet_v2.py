@@ -9,9 +9,11 @@
 # PySceneDetect is licensed under the BSD 3-Clause License; see the
 # included LICENSE file, or visit one of the above pages for details.
 #
-""":class:`TransnetV2Detector` uses a pretrained neural network.
+""":class:`TransnetV2Detector` detects cuts using the pretrained TransNetV2 neural network.
 
-This detector is only available from the Python API.
+This detector is only available from the Python API, and requires the ``onnxruntime`` package
+(``pip install "scenedetect[onnx]"``). Pass the path to a TransNetV2 ONNX model as `model_path`;
+the reference implementation can be found at https://github.com/soCzech/TransNetV2.
 """
 
 from logging import getLogger
@@ -129,6 +131,26 @@ class Predictor:
 
 
 class TransnetV2Detector(SceneDetector):
+    """Detects cuts using the pretrained TransNetV2 neural network.
+
+    Frames are resized to 48x27 and converted to RGB, then processed in 100-frame windows by
+    an ONNX Runtime model. The model's per-frame cut probabilities are thresholded and
+    filtered with :class:`~scenedetect.detector.FlashFilter` to enforce `min_scene_len`.
+
+    Arguments:
+        model_path: Path to the TransNetV2 ONNX model. Its input tensor must be named
+            ``input`` with shape ``(batch, 100, 27, 48, 3)`` (uint8, RGB), and its output
+            tensor must be named ``output`` with per-frame cut probabilities.
+        onnx_providers: ONNX Runtime execution providers to use. If None, uses all providers
+            available on the current system.
+        threshold: Minimum predicted probability, between 0.0 and 1.0, to consider a frame a
+            cut.
+        min_scene_len: Once a cut is detected, this much time must pass before a new one can
+            be added to the scene list. Accepts an int (frames), float (seconds), or
+            str (e.g. ``"0.6s"``, ``"00:00:00.600"``).
+        filter_mode: Mode to use when filtering cuts to meet `min_scene_len`.
+    """
+
     def __init__(
         self,
         model_path: str | Path = "tests/resources/transnetv2.onnx",
@@ -177,6 +199,8 @@ class TransnetV2Detector(SceneDetector):
         self._fps = timecode._rate
 
         pixels = cv2.resize(frame_img, (48, 27), interpolation=cv2.INTER_AREA)
+        # Frames are BGR in OpenCV, but TransNetV2 expects RGB.
+        pixels = cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB)
 
         self.px[self.j, self.i] = pixels
         self.time[self.j, self.i] = timecode.pts
