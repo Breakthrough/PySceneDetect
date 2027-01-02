@@ -77,6 +77,10 @@ and Python functions or classes.
           - :class:`~scenedetect.detectors.hash_detector.HashDetector`
           - :class:`~scenedetect.detectors.histogram_detector.HistogramDetector`
 
+        - **Deep Learning**
+
+          - :class:`~scenedetect.detectors.transnet_v2.TransnetV2Detector`
+
         - **Other**
 
           - :class:`~scenedetect.detectors.threshold_detector.ThresholdDetector`

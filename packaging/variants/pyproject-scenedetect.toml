@@ -63,6 +63,7 @@ dependencies = [
 [project.optional-dependencies]
 pyav = ["av>=9.2"]
 moviepy = ["moviepy"]
+onnx = ["onnxruntime"]
 
 [project.urls]
 Homepage = "https://www.scenedetect.com"

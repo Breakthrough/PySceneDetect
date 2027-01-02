@@ -64,6 +64,7 @@ from scenedetect.detectors import (
     ThresholdDetector as ThresholdDetector,
     HistogramDetector as HistogramDetector,
     HashDetector as HashDetector,
+    TransnetV2Detector as TransnetV2Detector,
 )
 from scenedetect.backends import (
     AVAILABLE_BACKENDS as AVAILABLE_BACKENDS,

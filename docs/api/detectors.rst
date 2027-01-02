@@ -84,3 +84,14 @@ ThresholdDetector
 
 .. autoclass:: scenedetect.detectors.threshold_detector.ThresholdDetector
    :members:
+
+TransnetV2Detector
+------------------
+
+.. note:: This detector is only available from the Python API. It requires the optional ``onnxruntime`` package (``pip install "scenedetect[onnx]"``).
+
+.. automodule:: scenedetect.detectors.transnet_v2
+   :no-members:
+
+.. autoclass:: scenedetect.detectors.transnet_v2.TransnetV2Detector
+   :members:

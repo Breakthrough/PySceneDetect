@@ -36,6 +36,18 @@ Adjacent frame histograms are compared using correlation (`cv2.HISTCMP_CORREL`).
 
 See [`detect-hist`](/docs/latest/cli.html#detect-hist) and [`HistogramDetector`](/docs/latest/api/detectors.html#histogramdetector) for details.
 
+### TransNetV2 detector
+
+The TransNetV2 detector (`TransnetV2Detector`) uses the pretrained [TransNetV2](https://github.com/soCzech/TransNetV2) neural network to score each frame and records a cut when the predicted probability exceeds `threshold` (default: `0.5`). It processes 100-frame windows of 48x27 RGB frames through an ONNX Runtime model, and is only available from the Python API. It requires the optional `onnxruntime` package (`pip install "scenedetect[onnx]"`) and a TransNetV2 ONNX model passed as `model_path`:
+
+```python
+from scenedetect import TransnetV2Detector, detect
+
+scenes = detect("video.mp4", TransnetV2Detector(model_path="transnetv2.onnx"))
+```
+
+See [`TransnetV2Detector`](/docs/latest/api/detectors.html#transnetv2detector) for details.
+
 ### Threshold detector
 
 The threshold detector (`ThresholdDetector` / `detect-threshold`) finds fades to and from black, similar to the `ffmpeg blackframe` filter. It averages the R, G, and B values of every pixel in each frame to get a brightness score from `0.0` to `255.0`, and records fade events when that score crosses `--threshold` (default: `12.0`).
